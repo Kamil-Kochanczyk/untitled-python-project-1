@@ -17,5 +17,9 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO fastapiuser;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO fastapiuser;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO fastapiuser;
 
--- Use this script to grant all necessary privileges to the FastAPI app
+CREATE DATABASE app_dev OWNER fastapiuser;
+CREATE DATABASE app_test OWNER fastapiuser;
+
+-- This script grants all necessary privileges to the FastAPI app
 -- FastAPI app isn't suppossed to have as many privileges as the default superuser
+-- It also creates two local databases inside one PostgreSQL server: one for development and one for testing

@@ -1,3 +1,6 @@
+from __future__ import annotations
+
+from functools import lru_cache
 from typing import Annotated
 
 from pydantic import AliasChoices, Field, SecretStr
@@ -26,3 +29,12 @@ class GlobalSettings(BaseSettings):
     @property
     def get_db_url(self) -> str:
         return f"postgresql://{self.db_user}:{self.fastapiuser_pswd.get_secret_value()}@{self.db_host}:{self.db_port}/{self.db_name}"
+
+    @property
+    def get_db_url_psycopg_async_dialect(self) -> str:
+        return f"postgresql+psycopg_async://{self.db_user}:{self.fastapiuser_pswd.get_secret_value()}@{self.db_host}:{self.db_port}/{self.db_name}"
+
+    @staticmethod
+    @lru_cache
+    def get_global_settings() -> GlobalSettings:
+        return GlobalSettings()  # type: ignore[]

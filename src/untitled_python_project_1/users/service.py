@@ -1,12 +1,12 @@
 import datetime as dt
 import uuid
-from typing import cast
 
-from psycopg import AsyncConnection, sql
-from psycopg.rows import class_row
 from pydantic import UUID4
+from sqlalchemy import exists, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-import untitled_python_project_1.users.constants as uc
+from untitled_python_project_1.users.exceptions import UserNotFoundError
+from untitled_python_project_1.users.models import User
 from untitled_python_project_1.users.schemas import (
     UserDBRow,
     UserGeneratedData,
@@ -16,12 +16,7 @@ from untitled_python_project_1.users.schemas import (
     UserOut,
     UserProvidedData,
 )
-from untitled_python_project_1.users.utils import (
-    get_select_exists_query,
-    hash_password,
-    row_exists,
-    row_exists_distinct_from,
-)
+from untitled_python_project_1.users.utils import hash_password
 
 # def get_mocked_user_database() -> dict[UUID4, UserDBRow]:
 #     fake_users: dict[UUID4, UserDBRow] = {}
@@ -40,37 +35,42 @@ from untitled_python_project_1.users.utils import (
 #     return fake_users
 
 
-async def create_users(async_connection: AsyncConnection) -> bool:
-    async with async_connection.cursor() as acur:
-        await acur.execute(sql.SQL(uc.TABLE_SQL_CREATE))
-        query = sql.SQL("SELECT to_regclass('public.{table}') IS NOT NULL").format(
-            table=sql.Identifier(uc.TABLE_NAME)
-        )
-        # print(query.as_string())
-        await acur.execute(query)
-        row = await acur.fetchone()
-        if row is None:
-            raise RuntimeError("Could not verify users table creation")
-        return cast("bool", row[0])
+# async def create_users(async_session: AsyncSession) -> bool:
+#     async with async_connection.cursor() as acur:
+#         await acur.execute(sql.SQL(uc.TABLE_SQL_CREATE))
+#         query = sql.SQL("SELECT to_regclass('public.{table}') IS NOT NULL").format(
+#             table=sql.Identifier(uc.TABLE_NAME)
+#         )
+#         # print(query.as_string())
+#         await acur.execute(query)
+#         row = await acur.fetchone()
+#         if row is None:
+#             raise RuntimeError("Could not verify users table creation")
+#         return cast("bool", row[0])
 
 
-async def get_all_users(async_connection: AsyncConnection) -> list[UserOut]:
-    query = sql.SQL("SELECT * FROM {}").format(sql.Identifier(uc.TABLE_NAME))
-    # print(query.as_string())
-    async with async_connection.cursor(row_factory=class_row(UserOut)) as acur:
-        await acur.execute(query)
-        return await acur.fetchall()
+async def get_all_users(async_session: AsyncSession) -> list[UserOut]:
+    # query = sql.SQL("SELECT * FROM {}").format(sql.Identifier(uc.TABLE_NAME))
+    # # print(query.as_string())
+    # async with async_connection.cursor(row_factory=class_row(UserOut)) as acur:
+    #     await acur.execute(query)
+    #     return await acur.fetchall()
+    stmt = select(User)
+    result = await async_session.execute(stmt)
+    return [UserOut.model_validate(user) for user in result.scalars().all()]
 
 
-async def get_user(async_connection: AsyncConnection, uid: UUID4) -> UserOut | None:
-    query = sql.SQL("SELECT * FROM {} where uid = %s").format(sql.Identifier(uc.TABLE_NAME))
-    # print(query.as_string())
-    async with async_connection.cursor(row_factory=class_row(UserOut)) as acur:
-        await acur.execute(query, (uid,))
-        return await acur.fetchone()
+async def get_user(async_session: AsyncSession, uid: UUID4) -> UserOut | None:
+    # query = sql.SQL("SELECT * FROM {} where uid = %s").format(sql.Identifier(uc.TABLE_NAME))
+    # # print(query.as_string())
+    # async with async_connection.cursor(row_factory=class_row(UserOut)) as acur:
+    #     await acur.execute(query, (uid,))
+    #     return await acur.fetchone()
+    result = await async_session.get(User, uid)
+    return UserOut.model_validate(result) if result is not None else None
 
 
-async def create_user(async_connection: AsyncConnection, user_in: UserIn) -> UserOut:
+async def create_user(async_session: AsyncSession, user_in: UserIn) -> UserOut:
     hashed_password = hash_password(user_in.password.get_secret_value())
     provided_data: UserProvidedData = {
         "first_name": user_in.first_name,
@@ -86,52 +86,67 @@ async def create_user(async_connection: AsyncConnection, user_in: UserIn) -> Use
         "modified_at": dt.datetime.now(tz=dt.UTC),
     }
     new_user_data: UserDBRow = {**provided_data, **generated_data}
-    query = sql.SQL("INSERT INTO {table} ({fields}) VALUES ({placeholders}) RETURNING *").format(
-        table=sql.Identifier(uc.TABLE_NAME),
-        fields=sql.SQL(",").join([sql.Identifier(field_name) for field_name in new_user_data]),
-        placeholders=sql.SQL(",").join(sql.Placeholder() * len(new_user_data)),
-    )
-    # print(query.as_string())
-    async with async_connection.cursor(row_factory=class_row(UserOut)) as acur:
-        await acur.execute(query, list(new_user_data.values()))
-        row = await acur.fetchone()
-        if row is None:
-            raise AssertionError("INSERT ... RETURNING * returned None")
-        return row
+    # query = sql.SQL("INSERT INTO {table} ({fields}) VALUES ({placeholders}) RETURNING *").format(
+    #     table=sql.Identifier(uc.TABLE_NAME),
+    #     fields=sql.SQL(",").join([sql.Identifier(field_name) for field_name in new_user_data]),
+    #     placeholders=sql.SQL(",").join(sql.Placeholder() * len(new_user_data)),
+    # )
+    # # print(query.as_string())
+    # async with async_connection.cursor(row_factory=class_row(UserOut)) as acur:
+    #     await acur.execute(query, list(new_user_data.values()))
+    #     row = await acur.fetchone()
+    #     if row is None:
+    #         raise AssertionError("INSERT ... RETURNING * returned None")
+    #     return row
+    new_user = User(**new_user_data)
+    async_session.add(new_user)
+    await async_session.commit()
+    await async_session.refresh(new_user)
+    return UserOut.model_validate(new_user)
 
 
-async def update_user(
-    async_connection: AsyncConnection, uid: UUID4, updated_user: UserIn
-) -> UserOut:
-    hashed_password = hash_password(updated_user.password.get_secret_value())
-    updated_data: UserProvidedData = {
-        "first_name": updated_user.first_name,
-        "surname": updated_user.surname,
-        "username": updated_user.username,
-        "email": updated_user.email,
-        "hashed_password": hashed_password,
-    }
-    final_data = {**updated_data}
-    final_data["modified_at"] = dt.datetime.now(tz=dt.UTC)
-    query = sql.SQL("UPDATE {table} SET {kvpairs} WHERE uid=%s RETURNING *").format(
-        table=sql.Identifier(uc.TABLE_NAME),
-        kvpairs=sql.SQL(",").join(
-            sql.SQL("=").join([sql.Identifier(field_name), sql.Placeholder()])
-            for field_name in final_data
-        ),
-    )
-    # print(query.as_string())
-    async with async_connection.cursor(row_factory=class_row(UserOut)) as acur:
-        await acur.execute(query, [*final_data.values(), uid])
-        row = await acur.fetchone()
-        if row is None:
-            # we assume that the case with non-existent UID is handled in the dependencies.py
-            raise AssertionError("UPDATE ... RETURNING * returned None")
-        return row
+async def update_user(async_session: AsyncSession, uid: UUID4, updated_user: UserIn) -> UserOut:
+    # hashed_password = hash_password(updated_user.password.get_secret_value())
+    # updated_data: UserProvidedData = {
+    #     "first_name": updated_user.first_name,
+    #     "surname": updated_user.surname,
+    #     "username": updated_user.username,
+    #     "email": updated_user.email,
+    #     "hashed_password": hashed_password,
+    # }
+    # final_data = {**updated_data}
+    # final_data["modified_at"] = dt.datetime.now(tz=dt.UTC)
+    # query = sql.SQL("UPDATE {table} SET {kvpairs} WHERE uid=%s RETURNING *").format(
+    #     table=sql.Identifier(uc.TABLE_NAME),
+    #     kvpairs=sql.SQL(",").join(
+    #         sql.SQL("=").join([sql.Identifier(field_name), sql.Placeholder()])
+    #         for field_name in final_data
+    #     ),
+    # )
+    # # print(query.as_string())
+    # async with async_connection.cursor(row_factory=class_row(UserOut)) as acur:
+    #     await acur.execute(query, [*final_data.values(), uid])
+    #     row = await acur.fetchone()
+    #     if row is None:
+    #         # we assume that the case with non-existent UID is handled in the dependencies.py
+    #         raise AssertionError("UPDATE ... RETURNING * returned None")
+    #     return row
+    user = await async_session.get(User, uid)
+    if user is None:
+        raise UserNotFoundError(uid)
+    user.first_name = updated_user.first_name
+    user.surname = updated_user.surname
+    user.username = updated_user.username
+    user.email = updated_user.email
+    user.hashed_password = hash_password(updated_user.password.get_secret_value())
+    user.modified_at = dt.datetime.now(tz=dt.UTC)
+    await async_session.commit()
+    await async_session.refresh(user)
+    return UserOut.model_validate(user)
 
 
 async def partially_update_user(
-    async_connection: AsyncConnection, uid: UUID4, partially_updated_user: UserOptionalIn
+    async_session: AsyncSession, uid: UUID4, partially_updated_user: UserOptionalIn
 ) -> UserOut:
     hashed_password = (
         hash_password(partially_updated_user.password.get_secret_value())
@@ -147,58 +162,83 @@ async def partially_update_user(
     }
     not_none = {k: v for k, v in partially_updated_data.items() if v is not None}
     not_none["modified_at"] = dt.datetime.now(tz=dt.UTC)
-    query = sql.SQL("UPDATE {table} SET {kvpairs} WHERE uid=%s RETURNING *").format(
-        table=sql.Identifier(uc.TABLE_NAME),
-        kvpairs=sql.SQL(",").join(
-            sql.SQL("=").join([sql.Identifier(field_name), sql.Placeholder()])
-            for field_name in not_none
-        ),
-    )
-    # print(query.as_string())
-    async with async_connection.cursor(row_factory=class_row(UserOut)) as acur:
-        await acur.execute(query, [*not_none.values(), uid])
-        row = await acur.fetchone()
-        if row is None:
-            # we assume that case with non-existent UID is handled in the dependencies.py
-            raise AssertionError("UPDATE ... RETURNING * returned None")
-        return row
+    # query = sql.SQL("UPDATE {table} SET {kvpairs} WHERE uid=%s RETURNING *").format(
+    #     table=sql.Identifier(uc.TABLE_NAME),
+    #     kvpairs=sql.SQL(",").join(
+    #         sql.SQL("=").join([sql.Identifier(field_name), sql.Placeholder()])
+    #         for field_name in not_none
+    #     ),
+    # )
+    # # print(query.as_string())
+    # async with async_connection.cursor(row_factory=class_row(UserOut)) as acur:
+    #     await acur.execute(query, [*not_none.values(), uid])
+    #     row = await acur.fetchone()
+    #     if row is None:
+    #         # we assume that case with non-existent UID is handled in the dependencies.py
+    #         raise AssertionError("UPDATE ... RETURNING * returned None")
+    #     return row
+    user = await async_session.get(User, uid)
+    if user is None:
+        raise UserNotFoundError(uid)
+    for field, value in not_none.items():
+        setattr(user, field, value)
+    await async_session.commit()
+    await async_session.refresh(user)
+    return UserOut.model_validate(user)
 
 
-async def delete_user(async_connection: AsyncConnection, uid: UUID4) -> UserOut:
-    query = sql.SQL("DELETE FROM {table} where uid=%s RETURNING *").format(
-        table=sql.Identifier(uc.TABLE_NAME)
-    )
-    # print(query.as_string())
-    async with async_connection.cursor(row_factory=class_row(UserOut)) as acur:
-        await acur.execute(query, (uid,))
-        row = await acur.fetchone()
-        if row is None:
-            # we assume that case with non-existent UID is handled in the dependencies.py
-            raise AssertionError("DELETE ... RETURNING * returned None")
-        return row
+async def delete_user(async_session: AsyncSession, uid: UUID4) -> UserOut:
+    # query = sql.SQL("DELETE FROM {table} where uid=%s RETURNING *").format(
+    #     table=sql.Identifier(uc.TABLE_NAME)
+    # )
+    # # print(query.as_string())
+    # async with async_connection.cursor(row_factory=class_row(UserOut)) as acur:
+    #     await acur.execute(query, (uid,))
+    #     row = await acur.fetchone()
+    #     if row is None:
+    #         # we assume that case with non-existent UID is handled in the dependencies.py
+    #         raise AssertionError("DELETE ... RETURNING * returned None")
+    #     return row
+    user = await async_session.get(User, uid)
+    if user is None:
+        raise UserNotFoundError(uid)
+    deleted_user = UserOut.model_validate(user)
+    await async_session.delete(user)
+    await async_session.commit()
+    return deleted_user
 
 
 async def is_username_taken(
-    async_connection: AsyncConnection, username: str, existing_uid: UUID4 | None
+    async_session: AsyncSession, username: str, existing_uid: UUID4 | None
 ) -> bool:
-    return await row_exists_distinct_from(
-        async_connection,
-        get_select_exists_query(uc.TABLE_NAME, "username", distinct_from="uid"),
-        username,
-        existing_uid,
+    # return await row_exists_distinct_from(
+    #     async_connection,
+    #     get_select_exists_query(uc.TABLE_NAME, "username", distinct_from="uid"),
+    #     username,
+    #     existing_uid,
+    # )
+    result = await async_session.scalar(
+        exists().where(User.username == username, User.uid.is_distinct_from(existing_uid)).select()
     )
+    return result if result is not None else False
 
 
 async def is_email_taken(
-    async_connection: AsyncConnection, email: str, existing_uid: UUID4 | None
+    async_session: AsyncSession, email: str, existing_uid: UUID4 | None
 ) -> bool:
-    return await row_exists_distinct_from(
-        async_connection,
-        get_select_exists_query(uc.TABLE_NAME, "email", distinct_from="uid"),
-        email,
-        existing_uid,
+    # return await row_exists_distinct_from(
+    #     async_connection,
+    #     get_select_exists_query(uc.TABLE_NAME, "email", distinct_from="uid"),
+    #     email,
+    #     existing_uid,
+    # )
+    result = await async_session.scalar(
+        exists().where(User.email == email, User.uid.is_distinct_from(existing_uid)).select()
     )
+    return result if result is not None else False
 
 
-async def uid_exists(async_connection: AsyncConnection, uid: UUID4) -> bool:
-    return await row_exists(async_connection, get_select_exists_query(uc.TABLE_NAME, "uid"), uid)
+async def uid_exists(async_session: AsyncSession, uid: UUID4) -> bool:
+    # return await row_exists(async_connection, get_select_exists_query(uc.TABLE_NAME, "uid"), uid)
+    result = await async_session.scalar(exists().where(User.uid == uid).select())
+    return result if result is not None else False

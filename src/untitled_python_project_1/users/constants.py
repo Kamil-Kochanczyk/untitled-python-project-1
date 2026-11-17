@@ -7,10 +7,10 @@ TABLE_SQL_CREATE = """
 CREATE TABLE IF NOT EXISTS public.users
 (
     uid uuid NOT NULL,
-    first_name character varying(150) NOT NULL,
-    surname character varying(250) NOT NULL,
-    username character varying(250) NOT NULL UNIQUE,
-    email character varying(250) NOT NULL UNIQUE,
+    first_name character varying(128) NOT NULL,
+    surname character varying(256) NOT NULL,
+    username character varying(128) NOT NULL UNIQUE,
+    email character varying(128) NOT NULL UNIQUE,
     hashed_password text NOT NULL,
     is_active boolean NOT NULL,
     created_at timestamp with time zone NOT NULL,

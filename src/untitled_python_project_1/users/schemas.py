@@ -39,6 +39,8 @@ class UserIn(UserBase):
 
 
 class UserOut(UserBase):
+    model_config = ConfigDict(from_attributes=True)
+
     uid: UUID4
     is_active: bool
     created_at: dt.datetime
@@ -89,21 +91,9 @@ class UserOptionalBase(BaseModel):
 
 
 class UserOptionalIn(UserOptionalBase):
-    password: SecretStr | None = None
     model_config = ConfigDict(extra="forbid")
 
-
-class UserOptionalOut(UserOptionalBase):
-    uid: UUID4 | None = None
-    is_active: bool | None = None
-    created_at: dt.datetime | None = None
-    modified_at: dt.datetime | None = None
-
-    @field_serializer("created_at", "modified_at", mode="plain", when_used="json")
-    def isoformat_timestamps(self, value: Any) -> Any:
-        if isinstance(value, dt.datetime):
-            return value.strftime("%d-%m-%Y, %H:%M:%S")
-        return value
+    password: SecretStr | None = None
 
 
 class UserProvidedData(TypedDict):

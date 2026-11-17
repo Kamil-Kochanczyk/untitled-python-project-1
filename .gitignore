@@ -12,6 +12,7 @@ wheels/
 
 # Environment variables
 **/.env
+**/.env.test
 
 # Secrets
 **/secret*

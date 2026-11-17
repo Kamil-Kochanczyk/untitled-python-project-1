@@ -4,10 +4,8 @@ from typing import Any
 
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
-from psycopg_pool import AsyncConnectionPool
 
-import untitled_python_project_1.users.service as us
-from untitled_python_project_1.dependencies import get_global_settings
+from untitled_python_project_1.database import init_models
 from untitled_python_project_1.users import router as users_router
 from untitled_python_project_1.users.exceptions import (
     EmailAlreadyExistsError,
@@ -17,16 +15,21 @@ from untitled_python_project_1.users.exceptions import (
 
 
 @asynccontextmanager
-async def lifespan(fastapi_app: FastAPI) -> AsyncGenerator[None]:
-    async with AsyncConnectionPool(
-        conninfo=get_global_settings().get_db_url, min_size=2, max_size=10, open=False
-    ) as apool:
-        async with apool.connection() as aconn:
-            users_exist = await us.create_users(aconn)
-            if not users_exist:
-                raise RuntimeError("users database does not exist and could not be created")
-        fastapi_app.state.apool = apool
-        yield
+async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+    # async with AsyncConnectionPool(
+    #     conninfo=GlobalSettings.get_global_settings().get_db_url,
+    #     min_size=2,
+    #     max_size=10,
+    #     open=False,
+    # ) as apool:
+    #     async with apool.connection() as aconn:
+    #         users_exist = await us.create_users(aconn)
+    #         if not users_exist:
+    #             raise RuntimeError("users database does not exist and could not be created")
+    #     fastapi_app.state.apool = apool
+    #     yield
+    await init_models()
+    yield
 
 
 app = FastAPI(lifespan=lifespan)
