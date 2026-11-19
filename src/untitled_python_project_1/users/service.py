@@ -1,10 +1,13 @@
 import datetime as dt
 import uuid
 
+import anyio
+from argon2.exceptions import InvalidHashError, VerifyMismatchError
 from pydantic import UUID4
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from untitled_python_project_1.users import ph
 from untitled_python_project_1.users.exceptions import UserNotFoundError
 from untitled_python_project_1.users.models import User
 from untitled_python_project_1.users.schemas import (
@@ -16,7 +19,6 @@ from untitled_python_project_1.users.schemas import (
     UserOut,
     UserProvidedData,
 )
-from untitled_python_project_1.users.utils import hash_password
 
 # def get_mocked_user_database() -> dict[UUID4, UserDBRow]:
 #     fake_users: dict[UUID4, UserDBRow] = {}
@@ -71,7 +73,7 @@ async def get_user(async_session: AsyncSession, uid: UUID4) -> UserOut | None:
 
 
 async def create_user(async_session: AsyncSession, user_in: UserIn) -> UserOut:
-    hashed_password = hash_password(user_in.password.get_secret_value())
+    hashed_password = await anyio.to_thread.run_sync(ph.hash, user_in.password.get_secret_value())
     provided_data: UserProvidedData = {
         "first_name": user_in.first_name,
         "surname": user_in.surname,
@@ -138,7 +140,9 @@ async def update_user(async_session: AsyncSession, uid: UUID4, updated_user: Use
     user.surname = updated_user.surname
     user.username = updated_user.username
     user.email = updated_user.email
-    user.hashed_password = hash_password(updated_user.password.get_secret_value())
+    user.hashed_password = await anyio.to_thread.run_sync(
+        ph.hash, updated_user.password.get_secret_value()
+    )
     user.modified_at = dt.datetime.now(tz=dt.UTC)
     await async_session.commit()
     await async_session.refresh(user)
@@ -149,7 +153,11 @@ async def partially_update_user(
     async_session: AsyncSession, uid: UUID4, partially_updated_user: UserOptionalIn
 ) -> UserOut:
     hashed_password = (
-        hash_password(partially_updated_user.password.get_secret_value())
+        (
+            await anyio.to_thread.run_sync(
+                ph.hash, partially_updated_user.password.get_secret_value()
+            )
+        )
         if partially_updated_user.password is not None
         else None
     )
@@ -242,3 +250,26 @@ async def uid_exists(async_session: AsyncSession, uid: UUID4) -> bool:
     # return await row_exists(async_connection, get_select_exists_query(uc.TABLE_NAME, "uid"), uid)
     result = await async_session.scalar(exists().where(User.uid == uid).select())
     return result if result is not None else False
+
+
+async def check_password(async_session: AsyncSession, uid: UUID4, password: str) -> bool:
+    user = await async_session.get(User, uid)
+    if user is None:
+        raise UserNotFoundError(uid)
+
+    try:
+        # verify() returns True or raises an exception
+        # it's a slow CPU-bound operation
+        # run it in a separate thread to not block the event loop
+        # according to the docs, argon2-cffi releases the GIL
+        await anyio.to_thread.run_sync(ph.verify, user.hashed_password, password)
+    except (VerifyMismatchError, InvalidHashError):
+        return False
+
+    if ph.check_needs_rehash(user.hashed_password):
+        # in case params of current ph changed compared to params of ph that generated the given hash,
+        # rehash the password so that the new hash matches the params of current ph
+        # hash() is again a slow operation -> offload it
+        user.hashed_password = await anyio.to_thread.run_sync(ph.hash, password)
+        await async_session.commit()
+    return True

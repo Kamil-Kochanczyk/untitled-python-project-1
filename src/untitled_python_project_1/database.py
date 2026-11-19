@@ -22,6 +22,7 @@ aengine = create_async_engine(
     echo=True,
 )
 
+
 asession_maker = async_sessionmaker(aengine, expire_on_commit=False)
 
 
@@ -30,4 +31,5 @@ async def init_models() -> None:
     from untitled_python_project_1.users import models as _users_models  # noqa: F401, PLC0415
 
     async with aengine.begin() as aconn:
+        # await aconn.run_sync(Base.metadata.drop_all)
         await aconn.run_sync(Base.metadata.create_all)

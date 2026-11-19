@@ -1,11 +1,34 @@
-import hashlib
 from typing import Any, cast
 
 from psycopg import AsyncConnection, sql
+from pydantic import SecretStr
+
+import untitled_python_project_1.users.constants as uc
+
+# def hash_password(password: str) -> str:
+#     # don't use sha256 or md5
+#     # problems:
+#     # - they are fast which allows extreme cracking speeds using brute-force
+#     # - no large RAM usage
+#     # - no built-in salting
+#     # - collision vulnerabilities
+#     # use argon2id instead
+#     # it has built-in salt management and custom time_cost and memory_cost values for key stretching
+#     return hashlib.sha256(password.encode("utf-8")).hexdigest()
 
 
-def hash_password(password: str) -> str:
-    return hashlib.sha256(password.encode("utf-8")).hexdigest()
+def check_if_password_strong(password: SecretStr) -> bool:
+    raw = password.get_secret_value()
+    len_raw = len(raw)
+    if len_raw < uc.MIN_LEN_PASSWORD or len_raw > uc.MAX_LEN_PASSWORD:
+        return False
+    if not any(c.isupper() for c in raw):
+        return False
+    if not any(c.islower() for c in raw):
+        return False
+    if not any(c.isdigit() for c in raw):
+        return False
+    return not all(c.isalnum() for c in raw)
 
 
 def get_select_exists_query(

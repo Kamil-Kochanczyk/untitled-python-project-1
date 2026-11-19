@@ -1,9 +1,19 @@
 import datetime as dt
 from typing import Annotated, Any, TypedDict
 
-from pydantic import UUID4, BaseModel, ConfigDict, EmailStr, Field, SecretStr, field_serializer
+from pydantic import (
+    UUID4,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    SecretStr,
+    field_serializer,
+    field_validator,
+)
 
 import untitled_python_project_1.users.constants as uc
+from untitled_python_project_1.users.utils import check_if_password_strong
 
 
 class UserBase(BaseModel):
@@ -36,6 +46,13 @@ class UserBase(BaseModel):
 
 class UserIn(UserBase):
     password: SecretStr
+
+    @field_validator("password", mode="after")
+    @classmethod
+    def validate_password_strength(cls, value: SecretStr) -> SecretStr:
+        if not check_if_password_strong(value):
+            raise ValueError(uc.WEAK_PASSWORD_MESSAGE)
+        return value
 
 
 class UserOut(UserBase):
@@ -94,6 +111,13 @@ class UserOptionalIn(UserOptionalBase):
     model_config = ConfigDict(extra="forbid")
 
     password: SecretStr | None = None
+
+    @field_validator("password", mode="after")
+    @classmethod
+    def validate_password_strength(cls, value: SecretStr | None) -> SecretStr | None:
+        if (value is not None) and (not check_if_password_strong(value)):
+            raise ValueError(uc.WEAK_PASSWORD_MESSAGE)
+        return value
 
 
 class UserProvidedData(TypedDict):
