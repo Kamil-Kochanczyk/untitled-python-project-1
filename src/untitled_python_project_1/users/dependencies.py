@@ -5,19 +5,54 @@ from pydantic import UUID4
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import untitled_python_project_1.users.service as us
+from untitled_python_project_1.auth.dependencies import get_bearer_token, get_optional_bearer_token
+from untitled_python_project_1.auth.exceptions import UnauthorizedError
+from untitled_python_project_1.auth.service import verify_access_token
 from untitled_python_project_1.dependencies import get_async_session
 from untitled_python_project_1.users.exceptions import (
     EmailAlreadyExistsError,
+    UserDeactivatedError,
     UsernameAlreadyExistsError,
     UserNotFoundError,
 )
 from untitled_python_project_1.users.schemas import UserIn, UserOptionalIn, UserOut
 
 
-async def get_user_by_uid(
-    uid: UUID4,
+async def get_current_user(
+    access_token: Annotated[str, Depends(get_bearer_token)],
     async_session: Annotated[AsyncSession, Depends(get_async_session)],
 ) -> UserOut:
+    payload = verify_access_token(access_token)
+    user = await us.get_user(async_session, payload.sub)
+    if user is None:
+        raise UserNotFoundError(payload.sub)
+    if not user.is_active:
+        raise UserDeactivatedError(user.uid)
+    return user
+
+
+async def get_optional_current_user(
+    access_token: Annotated[str | None, Depends(get_optional_bearer_token)],
+    async_session: Annotated[AsyncSession, Depends(get_async_session)],
+) -> UserOut | None:
+    if access_token is None:
+        return None
+    payload = verify_access_token(access_token)
+    user = await us.get_user(async_session, payload.sub)
+    if user is None:
+        raise UserNotFoundError(payload.sub)
+    if not user.is_active:
+        raise UserDeactivatedError(user.uid)
+    return user
+
+
+async def get_user_by_uid(
+    uid: UUID4,
+    current_user: Annotated[UserOut, Depends(get_current_user)],
+    async_session: Annotated[AsyncSession, Depends(get_async_session)],
+) -> UserOut:
+    if not us.is_friend_of(current_user.uid, uid):
+        raise UnauthorizedError
     user = await us.get_user(async_session, uid)
     if user is None:
         raise UserNotFoundError(uid)

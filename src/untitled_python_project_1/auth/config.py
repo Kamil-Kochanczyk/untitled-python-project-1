@@ -1,1 +1,42 @@
-# env vars go here
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Annotated, Literal
+
+from pydantic import AliasChoices, Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+import untitled_python_project_1.auth.constants as ac
+
+
+class AuthSettings(BaseSettings):
+    model_config = SettingsConfigDict(
+        case_sensitive=True,
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        secrets_dir="./secrets",
+    )
+
+    jwt_alg: Annotated[Literal["HS256"], Field(alias="JWT_ALG")]
+    jwt_iss: Annotated[
+        str,
+        Field(alias="JWT_ISS", min_length=ac.MIN_LEN_STR_CLAIM, max_length=ac.MAX_LEN_STR_CLAIM),
+    ]
+    jwt_aud: Annotated[
+        str,
+        Field(alias="JWT_AUD", min_length=ac.MIN_LEN_STR_CLAIM, max_length=ac.MAX_LEN_STR_CLAIM),
+    ]
+    jwt_access_token_expire_min: Annotated[int, Field(alias="JWT_ACCESS_TOKEN_EXPIRE_MIN", gt=0)]
+
+    secret: Annotated[
+        SecretStr,
+        Field(
+            validation_alias=AliasChoices("secret", "secret_key", "secret_jwt", "secret_jwt_secret")
+        ),
+    ]
+
+    @staticmethod
+    @lru_cache
+    def get_global_settings() -> AuthSettings:
+        return AuthSettings()  # type: ignore[]

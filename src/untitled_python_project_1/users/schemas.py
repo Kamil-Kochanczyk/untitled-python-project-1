@@ -66,7 +66,7 @@ class UserOut(UserBase):
     @field_serializer("created_at", "modified_at", mode="plain", when_used="json")
     def isoformat_timestamps(self, value: Any) -> Any:
         if isinstance(value, dt.datetime):
-            return value.strftime("%d-%m-%Y, %H:%M:%S")
+            return value.isoformat()
         return value
 
 

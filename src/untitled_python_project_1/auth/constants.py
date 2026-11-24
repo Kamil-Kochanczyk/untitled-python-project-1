@@ -1,1 +1,2 @@
-# constants and error codes go here
+MIN_LEN_STR_CLAIM = 1
+MAX_LEN_STR_CLAIM = 128

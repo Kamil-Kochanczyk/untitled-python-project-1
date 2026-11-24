@@ -1,10 +1,12 @@
 import datetime as dt
 import uuid
+from typing import Literal
 
 import anyio
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
-from pydantic import UUID4
+from pydantic import UUID4, EmailStr
 from sqlalchemy import exists, select
+from sqlalchemy.exc import MultipleResultsFound, NoResultFound
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from untitled_python_project_1.users import ph
@@ -70,6 +72,28 @@ async def get_user(async_session: AsyncSession, uid: UUID4) -> UserOut | None:
     #     return await acur.fetchone()
     result = await async_session.get(User, uid)
     return UserOut.model_validate(result) if result is not None else None
+
+
+async def get_user_by_username_or_email(
+    async_session: AsyncSession, username_or_email: str, mode: Literal["username", "email"]
+) -> UserOut | None:
+    match mode:
+        case "username":
+            username = username_or_email
+            stmt = select(User).where(User.username == username)
+        case "email":
+            email = username_or_email
+            stmt = select(User).where(User.email == email)
+    result = await async_session.execute(stmt)
+    try:
+        user = result.scalars().one()
+    except NoResultFound:
+        return None
+    except MultipleResultsFound as exc:
+        raise AssertionError(
+            "Database column with unique constraint returned non-unique results"
+        ) from exc
+    return UserOut.model_validate(user)
 
 
 async def create_user(async_session: AsyncSession, user_in: UserIn) -> UserOut:
@@ -252,7 +276,12 @@ async def uid_exists(async_session: AsyncSession, uid: UUID4) -> bool:
     return result if result is not None else False
 
 
-async def check_password(async_session: AsyncSession, uid: UUID4, password: str) -> bool:
+async def is_friend_of(uid: UUID4, candidate_friend_uid: UUID4) -> bool:
+    # TODO: check if users are friends
+    return False
+
+
+async def check_user_password(async_session: AsyncSession, uid: UUID4, password: str) -> bool:
     user = await async_session.get(User, uid)
     if user is None:
         raise UserNotFoundError(uid)

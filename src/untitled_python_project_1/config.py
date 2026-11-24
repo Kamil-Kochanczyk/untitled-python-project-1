@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -12,9 +12,11 @@ class GlobalSettings(BaseSettings):
         case_sensitive=True,
         env_file=".env",
         env_file_encoding="utf-8",
-        extra="forbid",
+        extra="ignore",
         secrets_dir="./secrets",
     )
+
+    mode: Annotated[Literal["dev", "prod", "test"], Field(alias="MODE")]
 
     db_user: Annotated[str, Field(alias="DB_USER")]
     db_host: Annotated[str, Field(alias="DB_HOST")]
