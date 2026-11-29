@@ -1,16 +1,35 @@
 import datetime as dt
+import secrets
 import uuid
 
 import jwt
-from pydantic import ValidationError
+from pydantic import UUID4, ValidationError
+from sqlalchemy import select
+from sqlalchemy.exc import MultipleResultsFound, NoResultFound
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
+import untitled_python_project_1.auth.constants as ac
 from untitled_python_project_1.auth.config import AuthSettings
-from untitled_python_project_1.auth.exceptions import InvalidCredentialsError
-from untitled_python_project_1.auth.schemas import AccessTokenPayload, AccessTokenProvidedData
+from untitled_python_project_1.auth.exceptions import (
+    InvalidCredentialsError,
+    RefreshTokenReusedError,
+    UnauthorizedError,
+)
+from untitled_python_project_1.auth.models import RefreshToken, SessionFamily
+from untitled_python_project_1.auth.schemas import (
+    AccessTokenOut,
+    AccessTokenPayload,
+    AccessTokenProvidedData,
+    RefreshTokenVerificationInfo,
+)
+from untitled_python_project_1.auth.utils import hash_token
+from untitled_python_project_1.users.exceptions import UserDeactivatedError
+from untitled_python_project_1.users.service import is_user_active
 
 
 def create_access_token(data: AccessTokenProvidedData) -> str:
-    auth_settings = AuthSettings.get_global_settings()
+    auth_settings = AuthSettings.get_auth_settings()
     now = dt.datetime.now(tz=dt.UTC)
     payload = AccessTokenPayload(
         sub=data.sub,
@@ -33,7 +52,7 @@ def create_access_token(data: AccessTokenProvidedData) -> str:
 
 
 def verify_access_token(encoded: str) -> AccessTokenPayload:
-    auth_settings = AuthSettings.get_global_settings()
+    auth_settings = AuthSettings.get_auth_settings()
     strict_jwt = jwt.PyJWT(options={"enforce_minimum_key_length": True})
     try:
         claims = strict_jwt.decode(
@@ -54,9 +73,142 @@ def verify_access_token(encoded: str) -> AccessTokenPayload:
                 "require": ["sub", "iss", "aud", "iat", "exp", "jti", "type"],
             },
         )
-    except jwt.InvalidTokenError as ite:
-        raise InvalidCredentialsError from ite
+    except jwt.PyJWTError as exc:
+        raise InvalidCredentialsError from exc
     try:
         return AccessTokenPayload.model_validate(claims)
     except ValidationError as ve:
         raise InvalidCredentialsError from ve
+
+
+async def get_db_refresh_token(async_session: AsyncSession, refresh_token: str) -> RefreshToken:
+
+    stmt = (
+        select(RefreshToken)
+        .where(RefreshToken.hashed_rt == hash_token(refresh_token))
+        .options(selectinload(RefreshToken.session_family))
+        .with_for_update()  # row locks the refresh token to prevent race conditions
+    )
+    result = await async_session.execute(stmt)
+
+    try:
+        db_refresh_token = result.scalars().one()
+    except NoResultFound as nrf:
+        raise InvalidCredentialsError from nrf
+    except MultipleResultsFound as mrf:
+        raise AssertionError(
+            "Database column with unique constraint returned non-unique results"
+        ) from mrf
+    else:
+        return db_refresh_token
+
+
+async def create_refresh_token(
+    async_session: AsyncSession,
+    user_id: UUID4,
+    *,
+    session_family_id: UUID4 | None,
+    commit: bool,
+) -> str:
+
+    auth_settings = AuthSettings.get_auth_settings()
+    refresh_token = secrets.token_urlsafe(ac.NBYTES_REFRESH_TOKEN)
+    db_refresh_token = RefreshToken(
+        hashed_rt=hash_token(refresh_token),
+        expires_at=dt.datetime.now(tz=dt.UTC)
+        + dt.timedelta(days=auth_settings.refresh_token_expire_days),
+    )
+
+    if session_family_id is not None:
+        session_family = await async_session.get(SessionFamily, session_family_id)
+        if session_family is None:
+            raise ValueError("Invalid session family id")
+        db_refresh_token.sfid = session_family.sfid
+        async_session.add(db_refresh_token)
+    else:
+        session_family = SessionFamily(uid=user_id, refresh_tokens=[db_refresh_token])
+        async_session.add(session_family)
+
+    if commit:
+        await async_session.commit()
+
+    return refresh_token
+
+
+async def verify_refresh_token(
+    async_session: AsyncSession, refresh_token: str, *, commit: bool
+) -> RefreshTokenVerificationInfo:
+    db_refresh_token = await get_db_refresh_token(async_session, refresh_token)
+
+    is_active = await is_user_active(async_session, db_refresh_token.session_family.uid)
+
+    if is_active is None:
+        raise UnauthorizedError
+    if not is_active:
+        raise UserDeactivatedError(db_refresh_token.session_family.uid)
+
+    is_expired = db_refresh_token.expires_at <= dt.datetime.now(tz=dt.UTC)
+    is_revoked = db_refresh_token.session_family.is_revoked
+
+    if is_expired or is_revoked:
+        raise UnauthorizedError
+
+    # region grace period
+    # auth_settings = AuthSettings.get_auth_settings()
+
+    # if db_refresh_token.used_at is not None:
+    #     now = dt.datetime.now(tz=dt.UTC)
+    #     grace_period = dt.timedelta(seconds=auth_settings.refresh_token_grace_sec)
+    #     if (now - db_refresh_token.used_at) >= grace_period:
+    #         raise RefreshTokenReusedError
+    # else:
+    #     # don't allow this to be run by requests tolerated within grace period
+    #     # otherwise, grace period can be extended indefinitely
+    #     db_refresh_token.used_at = dt.datetime.now(tz=dt.UTC)
+    # endregion
+
+    # region no grace period
+    if db_refresh_token.used_at is not None:
+        raise RefreshTokenReusedError
+
+    db_refresh_token.used_at = dt.datetime.now(tz=dt.UTC)
+    # endregion
+
+    if commit:
+        await async_session.commit()
+
+    return RefreshTokenVerificationInfo(
+        sfid=db_refresh_token.sfid,
+        uid=db_refresh_token.session_family.uid,
+    )
+
+
+async def revoke_session_family(
+    async_session: AsyncSession, refresh_token: str, *, commit: bool
+) -> None:
+    db_refresh_token = await get_db_refresh_token(async_session, refresh_token)
+    db_refresh_token.session_family.is_revoked = True
+    if commit:
+        await async_session.commit()
+
+
+async def refresh_tokens(
+    async_session: AsyncSession, refresh_token: str
+) -> tuple[AccessTokenOut, str]:
+    exc: RefreshTokenReusedError | UserDeactivatedError | None = None
+    async with async_session.begin():
+        try:
+            info = await verify_refresh_token(async_session, refresh_token, commit=False)
+            rotated_refresh_token = await create_refresh_token(
+                async_session, info.uid, session_family_id=info.sfid, commit=False
+            )
+            new_access_token = create_access_token(AccessTokenProvidedData(sub=info.uid))
+            new_access_token_out = AccessTokenOut(access_token=new_access_token)
+        except (RefreshTokenReusedError, UserDeactivatedError) as error:
+            await revoke_session_family(async_session, refresh_token, commit=False)
+            exc = error
+    if exc is not None:
+        if isinstance(exc, UserDeactivatedError):
+            raise UnauthorizedError from exc
+        raise exc
+    return new_access_token_out, rotated_refresh_token

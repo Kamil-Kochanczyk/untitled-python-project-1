@@ -29,6 +29,9 @@ class AuthSettings(BaseSettings):
     ]
     jwt_access_token_expire_min: Annotated[int, Field(alias="JWT_ACCESS_TOKEN_EXPIRE_MIN", gt=0)]
 
+    refresh_token_expire_days: Annotated[int, Field(alias="REFRESH_TOKEN_EXPIRE_DAYS", gt=0)]
+    refresh_token_grace_sec: Annotated[int, Field(alias="REFRESH_TOKEN_GRACE_SEC", ge=5)]
+
     secret: Annotated[
         SecretStr,
         Field(
@@ -38,5 +41,5 @@ class AuthSettings(BaseSettings):
 
     @staticmethod
     @lru_cache
-    def get_global_settings() -> AuthSettings:
+    def get_auth_settings() -> AuthSettings:
         return AuthSettings()  # type: ignore[]

@@ -33,9 +33,14 @@ class AccessTokenPayload(BaseModel):
         return str(value)
 
 
-class TokenOut(BaseModel):
+class AccessTokenOut(BaseModel):
     access_token: str
     type: str = "bearer"
+
+
+class RefreshTokenVerificationInfo(BaseModel):
+    sfid: UUID4
+    uid: UUID4
 
 
 class LogInFormData(BaseModel):

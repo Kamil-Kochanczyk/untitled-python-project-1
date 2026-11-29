@@ -6,8 +6,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import untitled_python_project_1.users.service as us
 from untitled_python_project_1.auth.exceptions import UnauthorizedError
-from untitled_python_project_1.auth.schemas import AccessTokenProvidedData, TokenOut
-from untitled_python_project_1.auth.service import create_access_token
+from untitled_python_project_1.auth.schemas import (
+    AccessTokenOut,
+    AccessTokenProvidedData,
+)
+from untitled_python_project_1.auth.service import create_access_token, create_refresh_token
+from untitled_python_project_1.auth.utils import set_refresh_token_cookie
 from untitled_python_project_1.config import GlobalSettings
 from untitled_python_project_1.dependencies import get_async_session
 from untitled_python_project_1.users.dependencies import (
@@ -58,12 +62,16 @@ async def get_user(user_out: Annotated[UserOut, Depends(get_user_by_uid)]) -> Us
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
 async def create_user(
-    user_in: ValidUsernameAndEmailDep, async_session: AsyncSessionDep
-) -> tuple[UserOut, TokenOut]:
+    user_in: ValidUsernameAndEmailDep, async_session: AsyncSessionDep, response: Response
+) -> AccessTokenOut:
     created_user = await us.create_user(async_session, user_in)
     access_token = create_access_token(AccessTokenProvidedData(sub=created_user.uid))
-    token_out = TokenOut(access_token=access_token)
-    return created_user, token_out
+    access_token_out = AccessTokenOut(access_token=access_token)
+    refresh_token = await create_refresh_token(
+        async_session, created_user.uid, session_family_id=None, commit=True
+    )
+    set_refresh_token_cookie(response, refresh_token)
+    return access_token_out
 
 
 @router.put("/{uid}")
@@ -73,13 +81,17 @@ async def update_user(
     optional_current_user: CurrentOptionalUserDep,
     async_session: AsyncSessionDep,
     response: Response,
-) -> UserOut | tuple[UserOut, TokenOut]:
+) -> UserOut | AccessTokenOut:
     if uid is None:
         response.status_code = status.HTTP_201_CREATED
         created_user = await us.create_user(async_session, updated_user)
         access_token = create_access_token(AccessTokenProvidedData(sub=created_user.uid))
-        token_out = TokenOut(access_token=access_token)
-        return created_user, token_out
+        access_token_out = AccessTokenOut(access_token=access_token)
+        refresh_token = await create_refresh_token(
+            async_session, created_user.uid, session_family_id=None, commit=True
+        )
+        set_refresh_token_cookie(response, refresh_token)
+        return access_token_out
     if (optional_current_user is None) or (optional_current_user.uid != uid):
         raise UnauthorizedError
     return await us.update_user(async_session, uid, updated_user)

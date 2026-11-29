@@ -48,10 +48,9 @@ async def get_optional_current_user(
 
 async def get_user_by_uid(
     uid: UUID4,
-    current_user: Annotated[UserOut, Depends(get_current_user)],
     async_session: Annotated[AsyncSession, Depends(get_async_session)],
 ) -> UserOut:
-    if not us.is_friend_of(current_user.uid, uid):
+    if not await us.is_user_public(async_session, uid):
         raise UnauthorizedError
     user = await us.get_user(async_session, uid)
     if user is None:

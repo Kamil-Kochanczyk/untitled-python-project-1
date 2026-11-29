@@ -1,8 +1,10 @@
-from collections.abc import AsyncGenerator
+import time
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, Request, Response, status
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from untitled_python_project_1.auth import router as auth_router
@@ -71,6 +73,29 @@ async def email_already_exists_error(_: Request, exc: EmailAlreadyExistsError) -
         status_code=status.HTTP_409_CONFLICT,
         content={"message": f"User with email {exc.email} already exists"},
     )
+
+
+# intercepts incoming request and outgoing responses
+@app.middleware("http")
+async def add_process_time_header(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    start = time.perf_counter()
+    response = await call_next(request)
+    process_time = time.perf_counter() - start
+    response.headers["X-Process-Time"] = str(process_time)
+    return response
+
+
+# add this last (after all other custom middlewares)
+# the last middleware added executes first on incoming requests and last on outgoing responses
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["https://www.google.com"],
+    allow_credentials=True,
+    allow_methods=["GET"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/")

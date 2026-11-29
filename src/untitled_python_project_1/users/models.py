@@ -1,11 +1,15 @@
 import datetime as dt
 import uuid
+from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, String, Uuid
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import Boolean, DateTime, String, Uuid, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 import untitled_python_project_1.users.constants as uc
 from untitled_python_project_1.database import Base
+
+if TYPE_CHECKING:
+    from untitled_python_project_1.auth.models import SessionFamily
 
 
 class User(Base):
@@ -20,17 +24,23 @@ class User(Base):
     hashed_password: Mapped[str] = mapped_column(String(uc.MAX_LEN_HASHED_PASSWORD), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False)
 
-    # calcualted in Python, not on SQL server
     created_at: Mapped[dt.datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=lambda: dt.datetime.now(tz=dt.UTC)
+        DateTime(timezone=True), nullable=False, server_default=func.now()
     )
 
-    # calculated in Python, not on SQL server
     modified_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
-        default=lambda: dt.datetime.now(tz=dt.UTC),
-        onupdate=lambda: dt.datetime.now(tz=dt.UTC),
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+    # one-to-many -> one user can have many session families
+    session_families: Mapped[list["SessionFamily"]] = relationship(
+        back_populates="user",
+        lazy="raise_on_sql",
+        cascade="all, delete-orphan",
+        passive_deletes=True,  # don't load session families to mark them for deletion, they'll be handled by database's "ON DELETE CASCADE"
     )
 
     def __repr__(self) -> str:

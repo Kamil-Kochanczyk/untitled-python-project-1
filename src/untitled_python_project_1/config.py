@@ -33,6 +33,10 @@ class GlobalSettings(BaseSettings):
         return f"postgresql://{self.db_user}:{self.fastapiuser_pswd.get_secret_value()}@{self.db_host}:{self.db_port}/{self.db_name}"
 
     @property
+    def get_db_url_psycopg_dialect(self) -> str:
+        return f"postgresql+psycopg://{self.db_user}:{self.fastapiuser_pswd.get_secret_value()}@{self.db_host}:{self.db_port}/{self.db_name}"
+
+    @property
     def get_db_url_psycopg_async_dialect(self) -> str:
         return f"postgresql+psycopg_async://{self.db_user}:{self.fastapiuser_pswd.get_secret_value()}@{self.db_host}:{self.db_port}/{self.db_name}"
 

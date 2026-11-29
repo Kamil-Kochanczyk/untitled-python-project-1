@@ -4,7 +4,7 @@ from typing import Literal
 
 import anyio
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
-from pydantic import UUID4, EmailStr
+from pydantic import UUID4
 from sqlalchemy import exists, select
 from sqlalchemy.exc import MultipleResultsFound, NoResultFound
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -93,7 +93,8 @@ async def get_user_by_username_or_email(
         raise AssertionError(
             "Database column with unique constraint returned non-unique results"
         ) from exc
-    return UserOut.model_validate(user)
+    else:
+        return UserOut.model_validate(user)
 
 
 async def create_user(async_session: AsyncSession, user_in: UserIn) -> UserOut:
@@ -240,6 +241,23 @@ async def delete_user(async_session: AsyncSession, uid: UUID4) -> UserOut:
     return deleted_user
 
 
+async def is_user_active(async_session: AsyncSession, uid: UUID4) -> bool | None:
+    result = await async_session.execute(select(User.is_active).where(User.uid == uid))
+    try:
+        is_active = result.scalar_one()
+    except NoResultFound:
+        return None
+    except MultipleResultsFound as exc:
+        raise AssertionError("Unique primary key returned multiple results") from exc
+    else:
+        return is_active
+
+
+async def is_user_public(async_session: AsyncSession, uid: UUID4) -> bool:
+    # TODO
+    return False
+
+
 async def is_username_taken(
     async_session: AsyncSession, username: str, existing_uid: UUID4 | None
 ) -> bool:
@@ -274,11 +292,6 @@ async def uid_exists(async_session: AsyncSession, uid: UUID4) -> bool:
     # return await row_exists(async_connection, get_select_exists_query(uc.TABLE_NAME, "uid"), uid)
     result = await async_session.scalar(exists().where(User.uid == uid).select())
     return result if result is not None else False
-
-
-async def is_friend_of(uid: UUID4, candidate_friend_uid: UUID4) -> bool:
-    # TODO: check if users are friends
-    return False
 
 
 async def check_user_password(async_session: AsyncSession, uid: UUID4, password: str) -> bool:
