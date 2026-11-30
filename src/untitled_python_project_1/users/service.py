@@ -100,8 +100,6 @@ async def get_user_by_username_or_email(
 async def create_user(async_session: AsyncSession, user_in: UserIn) -> UserOut:
     hashed_password = await anyio.to_thread.run_sync(ph.hash, user_in.password.get_secret_value())
     provided_data: UserProvidedData = {
-        "first_name": user_in.first_name,
-        "surname": user_in.surname,
         "username": user_in.username,
         "email": user_in.email,
         "hashed_password": hashed_password,
@@ -161,8 +159,6 @@ async def update_user(async_session: AsyncSession, uid: UUID4, updated_user: Use
     user = await async_session.get(User, uid)
     if user is None:
         raise UserNotFoundError(uid)
-    user.first_name = updated_user.first_name
-    user.surname = updated_user.surname
     user.username = updated_user.username
     user.email = updated_user.email
     user.hashed_password = await anyio.to_thread.run_sync(
@@ -187,8 +183,6 @@ async def partially_update_user(
         else None
     )
     partially_updated_data: UserOptionalProvidedData = {
-        "first_name": partially_updated_user.first_name,
-        "surname": partially_updated_user.surname,
         "username": partially_updated_user.username,
         "email": partially_updated_user.email,
         "hashed_password": hashed_password,
@@ -251,11 +245,6 @@ async def is_user_active(async_session: AsyncSession, uid: UUID4) -> bool | None
         raise AssertionError("Unique primary key returned multiple results") from exc
     else:
         return is_active
-
-
-async def is_user_public(async_session: AsyncSession, uid: UUID4) -> bool:
-    # TODO
-    return False
 
 
 async def is_username_taken(

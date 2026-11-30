@@ -17,22 +17,6 @@ from untitled_python_project_1.users.utils import check_if_password_strong
 
 
 class UserBase(BaseModel):
-    first_name: Annotated[
-        str,
-        Field(
-            min_length=uc.MIN_LEN,
-            max_length=uc.MAX_LEN_FIRST_NAME,
-            pattern=r"^[A-Za-zÀ-ÖØ-öø-ÿĀ-ž\s'-]+$",
-        ),
-    ]
-    surname: Annotated[
-        str,
-        Field(
-            min_length=uc.MIN_LEN,
-            max_length=uc.MAX_LEN_SURNAME,
-            pattern=r"^[A-Za-zÀ-ÖØ-öø-ÿĀ-ž\s'-]+$",
-        ),
-    ]
     username: Annotated[
         str,
         Field(
@@ -71,28 +55,6 @@ class UserOut(UserBase):
 
 
 class UserOptionalBase(BaseModel):
-    first_name: (
-        Annotated[
-            str,
-            Field(
-                min_length=uc.MIN_LEN,
-                max_length=uc.MAX_LEN_FIRST_NAME,
-                pattern=r"^[A-Za-zÀ-ÖØ-öø-ÿĀ-ž\s'-]+$",
-            ),
-        ]
-        | None
-    ) = None
-    surname: (
-        Annotated[
-            str,
-            Field(
-                min_length=uc.MIN_LEN,
-                max_length=uc.MAX_LEN_SURNAME,
-                pattern=r"^[A-Za-zÀ-ÖØ-öø-ÿĀ-ž\s'-]+$",
-            ),
-        ]
-        | None
-    ) = None
     username: (
         Annotated[
             str,
@@ -121,22 +83,6 @@ class UserOptionalIn(UserOptionalBase):
 
 
 class UserProvidedData(TypedDict):
-    first_name: Annotated[
-        str,
-        Field(
-            min_length=uc.MIN_LEN,
-            max_length=uc.MAX_LEN_FIRST_NAME,
-            pattern=r"^[A-Za-zÀ-ÖØ-öø-ÿĀ-ž\s'-]+$",
-        ),
-    ]
-    surname: Annotated[
-        str,
-        Field(
-            min_length=uc.MIN_LEN,
-            max_length=uc.MAX_LEN_SURNAME,
-            pattern=r"^[A-Za-zÀ-ÖØ-öø-ÿĀ-ž\s'-]+$",
-        ),
-    ]
     username: Annotated[
         str,
         Field(
@@ -158,22 +104,6 @@ class UserGeneratedData(TypedDict):
 
 class UserDBRow(TypedDict):
     uid: UUID4
-    first_name: Annotated[
-        str,
-        Field(
-            min_length=uc.MIN_LEN,
-            max_length=uc.MAX_LEN_FIRST_NAME,
-            pattern=r"^[A-Za-zÀ-ÖØ-öø-ÿĀ-ž\s'-]+$",
-        ),
-    ]
-    surname: Annotated[
-        str,
-        Field(
-            min_length=uc.MIN_LEN,
-            max_length=uc.MAX_LEN_SURNAME,
-            pattern=r"^[A-Za-zÀ-ÖØ-öø-ÿĀ-ž\s'-]+$",
-        ),
-    ]
     username: Annotated[
         str,
         Field(
@@ -190,28 +120,6 @@ class UserDBRow(TypedDict):
 
 
 class UserOptionalProvidedData(TypedDict):
-    first_name: (
-        Annotated[
-            str,
-            Field(
-                min_length=uc.MIN_LEN,
-                max_length=uc.MAX_LEN_FIRST_NAME,
-                pattern=r"^[A-Za-zÀ-ÖØ-öø-ÿĀ-ž\s'-]+$",
-            ),
-        ]
-        | None
-    )
-    surname: (
-        Annotated[
-            str,
-            Field(
-                min_length=uc.MIN_LEN,
-                max_length=uc.MAX_LEN_SURNAME,
-                pattern=r"^[A-Za-zÀ-ÖØ-öø-ÿĀ-ž\s'-]+$",
-            ),
-        ]
-        | None
-    )
     username: (
         Annotated[
             str,

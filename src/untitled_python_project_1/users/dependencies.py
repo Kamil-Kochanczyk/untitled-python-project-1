@@ -50,8 +50,6 @@ async def get_user_by_uid(
     uid: UUID4,
     async_session: Annotated[AsyncSession, Depends(get_async_session)],
 ) -> UserOut:
-    if not await us.is_user_public(async_session, uid):
-        raise UnauthorizedError
     user = await us.get_user(async_session, uid)
     if user is None:
         raise UserNotFoundError(uid)

@@ -8,7 +8,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from untitled_python_project_1.auth import router as auth_router
-from untitled_python_project_1.database import init_models
 from untitled_python_project_1.users import router as users_router
 from untitled_python_project_1.users.exceptions import (
     EmailAlreadyExistsError,
@@ -32,7 +31,7 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
     #             raise RuntimeError("users database does not exist and could not be created")
     #     fastapi_app.state.apool = apool
     #     yield
-    await init_models()
+    # await init_models()
     yield
 
 

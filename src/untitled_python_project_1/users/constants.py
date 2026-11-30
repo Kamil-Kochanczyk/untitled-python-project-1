@@ -1,6 +1,4 @@
 MIN_LEN = 1
-MAX_LEN_FIRST_NAME = 128
-MAX_LEN_SURNAME = 256
 MAX_LEN_USERNAME = 128
 MAX_LEN_EMAIL = 128
 MAX_LEN_HASHED_PASSWORD = 128
@@ -12,8 +10,6 @@ TABLE_SQL_CREATE = f"""
 CREATE TABLE IF NOT EXISTS public.users
 (
     uid uuid NOT NULL,
-    first_name character varying({MAX_LEN_FIRST_NAME}) NOT NULL,
-    surname character varying({MAX_LEN_SURNAME}) NOT NULL,
     username character varying({MAX_LEN_USERNAME}) NOT NULL UNIQUE,
     email character varying({MAX_LEN_EMAIL}) NOT NULL UNIQUE,
     hashed_password character varying({MAX_LEN_HASHED_PASSWORD}) NOT NULL,

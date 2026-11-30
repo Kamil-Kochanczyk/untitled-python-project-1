@@ -12,6 +12,35 @@ if TYPE_CHECKING:
     from untitled_python_project_1.users.models import User
 
 
+class SessionFamily(Base):
+    __tablename__ = "session_families"
+    __table_args__ = {"schema": "public"}  # noqa: RUF012
+
+    sfid: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+
+    uid: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("public.users.uid", ondelete="CASCADE"), index=True
+    )
+
+    # kills given user+device session in case of logout or refresh token reuse detection
+    is_revoked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    # one-to-many -> one session family can have many refresh tokens
+    refresh_tokens: Mapped[list["RefreshToken"]] = relationship(
+        back_populates="session_family",
+        lazy="raise_on_sql",
+        cascade="all, delete-orphan",
+        passive_deletes=True,  # prevent loading refresh tokens into memory when deleting session family
+    )
+
+    # one-to-many -> one user can have many session families
+    user: Mapped["User"] = relationship(back_populates="session_families", lazy="raise_on_sql")
+
+
 class RefreshToken(Base):
     __tablename__ = "refresh_tokens"
     __table_args__ = {"schema": "public"}  # noqa: RUF012
@@ -50,32 +79,3 @@ class RefreshToken(Base):
     session_family: Mapped["SessionFamily"] = relationship(
         back_populates="refresh_tokens", lazy="raise_on_sql"
     )
-
-
-class SessionFamily(Base):
-    __tablename__ = "session_families"
-    __table_args__ = {"schema": "public"}  # noqa: RUF012
-
-    sfid: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-
-    uid: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("public.users.uid", ondelete="CASCADE"), index=True
-    )
-
-    # kills given user+device session in case of logout or refresh token reuse detection
-    is_revoked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-
-    created_at: Mapped[dt.datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
-    )
-
-    # one-to-many -> one session family can have many refresh tokens
-    refresh_tokens: Mapped[list["RefreshToken"]] = relationship(
-        back_populates="session_family",
-        lazy="raise_on_sql",
-        cascade="all, delete-orphan",
-        passive_deletes=True,  # prevent loading refresh tokens into memory when deleting session family
-    )
-
-    # one-to-many -> one user can have many session families
-    user: Mapped["User"] = relationship(back_populates="session_families", lazy="raise_on_sql")

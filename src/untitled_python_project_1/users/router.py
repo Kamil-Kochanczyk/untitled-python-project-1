@@ -57,7 +57,10 @@ async def get_me(current_user: CurrentUserDep) -> UserOut:
 
 @router.get("/{uid}")
 async def get_user(user_out: Annotated[UserOut, Depends(get_user_by_uid)]) -> UserOut:
-    return user_out
+    app_mode = GlobalSettings.get_global_settings().mode
+    if app_mode in {"dev", "test"}:
+        return user_out
+    raise UnauthorizedError
 
 
 @router.post("/", status_code=status.HTTP_201_CREATED)

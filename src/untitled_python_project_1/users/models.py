@@ -17,8 +17,6 @@ class User(Base):
     __table_args__ = {"schema": "public"}  # noqa: RUF012
 
     uid: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    first_name: Mapped[str] = mapped_column(String(uc.MAX_LEN_FIRST_NAME), nullable=False)
-    surname: Mapped[str] = mapped_column(String(uc.MAX_LEN_SURNAME), nullable=False)
     username: Mapped[str] = mapped_column(String(uc.MAX_LEN_USERNAME), nullable=False, unique=True)
     email: Mapped[str] = mapped_column(String(uc.MAX_LEN_EMAIL), nullable=False, unique=True)
     hashed_password: Mapped[str] = mapped_column(String(uc.MAX_LEN_HASHED_PASSWORD), nullable=False)
