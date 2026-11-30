@@ -29,6 +29,11 @@ def downgrade() -> None:
     """Downgrade schema."""
     op.add_column(
         "users",
-        sa.Column("first_name", sa.String(length=128), nullable=False),
+        sa.Column(
+            "first_name", sa.String(length=128), nullable=False, server_default=sa.text("''")
+        ),
     )
-    op.add_column("users", sa.Column("surname", sa.String(length=256), nullable=False))
+    op.add_column(
+        "users",
+        sa.Column("surname", sa.String(length=256), nullable=False, server_default=sa.text("''")),
+    )
