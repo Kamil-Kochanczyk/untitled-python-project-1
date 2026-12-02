@@ -6,7 +6,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import untitled_python_project_1.users.service as us
 from untitled_python_project_1.auth.dependencies import get_bearer_token, get_optional_bearer_token
-from untitled_python_project_1.auth.exceptions import UnauthorizedError
 from untitled_python_project_1.auth.service import verify_access_token
 from untitled_python_project_1.dependencies import get_async_session
 from untitled_python_project_1.users.exceptions import (
