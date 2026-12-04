@@ -54,7 +54,9 @@ class UserOut(UserBase):
         return value
 
 
-class UserOptionalBase(BaseModel):
+class UserOptionalIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     username: (
         Annotated[
             str,
@@ -67,11 +69,6 @@ class UserOptionalBase(BaseModel):
         | None
     ) = None
     email: EmailStr | None = None
-
-
-class UserOptionalIn(UserOptionalBase):
-    model_config = ConfigDict(extra="forbid")
-
     password: SecretStr | None = None
 
     @field_validator("password", mode="after")

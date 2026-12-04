@@ -10,6 +10,7 @@ from untitled_python_project_1.database import Base
 
 if TYPE_CHECKING:
     from untitled_python_project_1.auth.models import SessionFamily
+    from untitled_python_project_1.chats.models import ChatsUsers, Message
 
 
 class User(Base):
@@ -39,6 +40,20 @@ class User(Base):
         lazy="raise_on_sql",
         cascade="all, delete-orphan",
         passive_deletes=True,  # don't load session families to mark them for deletion, they'll be handled by database's "ON DELETE CASCADE"
+    )
+
+    # one-to-many -> one user can have many chats-users
+    chats_users: Mapped[list["ChatsUsers"]] = relationship(
+        back_populates="user",
+        lazy="raise_on_sql",
+        cascade="all, delete-orphan",
+        passive_deletes=True,  # prevent loading chats-users into memory when deleting user
+    )
+
+    # one-to-many -> one user can have many messages
+    messages: Mapped[list["Message"]] = relationship(
+        back_populates="user",
+        lazy="raise_on_sql",
     )
 
     def __repr__(self) -> str:
