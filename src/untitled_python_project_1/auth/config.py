@@ -28,6 +28,9 @@ class AuthSettings(BaseSettings):
         Field(alias="JWT_AUD", min_length=ac.MIN_LEN_STR_CLAIM, max_length=ac.MAX_LEN_STR_CLAIM),
     ]
     jwt_access_token_expire_min: Annotated[int, Field(alias="JWT_ACCESS_TOKEN_EXPIRE_MIN", gt=0)]
+    jwt_access_token_ws_expire_sec: Annotated[
+        int, Field(alias="JWT_ACCESS_TOKEN_WS_EXPIRE_SEC", gt=0)
+    ]
 
     refresh_token_expire_days: Annotated[int, Field(alias="REFRESH_TOKEN_EXPIRE_DAYS", gt=0)]
     refresh_token_grace_sec: Annotated[int, Field(alias="REFRESH_TOKEN_GRACE_SEC", ge=5)]

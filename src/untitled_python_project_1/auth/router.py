@@ -26,7 +26,9 @@ from untitled_python_project_1.auth.utils import (
     set_refresh_token_cookie,
 )
 from untitled_python_project_1.dependencies import get_async_session
+from untitled_python_project_1.users.dependencies import get_current_user
 from untitled_python_project_1.users.exceptions import UserDeactivatedError
+from untitled_python_project_1.users.schemas import UserOut
 from untitled_python_project_1.users.service import (
     check_user_password,
     get_user_by_username_or_email,
@@ -89,3 +91,17 @@ async def logout(
         with suppress(InvalidCredentialsError):
             await revoke_session_family(async_session, refresh_token, commit=True)
     delete_refresh_token_cookie(response)
+
+
+@router.get("/ws-token")
+async def get_websocket_token(
+    current_user: Annotated[UserOut, Depends(get_current_user)],
+    response: Response,
+) -> AccessTokenOut:
+    # tell the browser to not save the response anywhere in the disk or memory
+    response.headers["Cache-Control"] = "no-store"
+    return AccessTokenOut(
+        access_token=create_access_token(
+            AccessTokenProvidedData(sub=current_user.uid), for_websockets=True
+        )
+    )

@@ -20,12 +20,19 @@ class GlobalSettings(BaseSettings):
 
     db_user: Annotated[str, Field(alias="DB_USER")]
     db_host: Annotated[str, Field(alias="DB_HOST")]
-    db_port: Annotated[str, Field(alias="DB_PORT")]
+    db_port: Annotated[int, Field(alias="DB_PORT", ge=1, le=65535)]
     db_name: Annotated[str, Field(alias="DB_NAME")]
 
     fastapiuser_pswd: Annotated[
         SecretStr,
         Field(validation_alias=AliasChoices("fastapiuser_pswd", "secret_fastapiuser_pswd")),
+    ]
+
+    redis_host: Annotated[str, Field(alias="REDIS_HOST")]
+    redis_port: Annotated[int, Field(alias="REDIS_PORT", ge=1, le=65535)]
+
+    redis_pswd: Annotated[
+        SecretStr, Field(validation_alias=AliasChoices("redis_pswd", "secret_redis_pswd"))
     ]
 
     @property
@@ -39,6 +46,10 @@ class GlobalSettings(BaseSettings):
     @property
     def get_db_url_psycopg_async_dialect(self) -> str:
         return f"postgresql+psycopg_async://{self.db_user}:{self.fastapiuser_pswd.get_secret_value()}@{self.db_host}:{self.db_port}/{self.db_name}"
+
+    @property
+    def get_redis_url(self) -> str:
+        return f"redis://:{self.redis_pswd.get_secret_value()}@{self.redis_host}:{self.redis_port}"
 
     @staticmethod
     @lru_cache

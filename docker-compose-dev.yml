@@ -48,6 +48,38 @@ services:
     depends_on:
       - postgres
 
+  # in the future, when Redis is used for multiple purposes in the project,
+  # consider separating this single Redis instance into multiple, independent instances,
+  # where each instance is responsible for something else,
+  # e.g. one is for pub/sub and queues, one is for cache with evictable keys, etc.
+  redis:
+    container_name: redis
+    networks:
+      untitled-python-project-1:
+        aliases:
+          - redis
+    ports:
+      - 6379:6379
+    command:
+      - sh
+      - -c
+      - exec redis-server --requirepass "$$(cat /run/secrets/redis-password)"
+    # choose AOF for persisting data
+    # if not set, Redis already uses RDB for persisting data by default
+    # environment:
+        # - REDIS_ARGS=--appendonly yes
+    secrets:
+      - redis-password
+    volumes:
+      - redisdata-untitled-python-project-1:/data
+    image: redis:8.12-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$(cat /run/secrets/redis-password)\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
 networks:
   untitled-python-project-1:
     name: untitled-python-project-1
@@ -57,9 +89,13 @@ secrets:
     file: ./secrets/secret_postgres_pswd
   pgadmin-password:
     file: ./secrets/secret_pgadmin_pswd
+  redis-password:
+    file: ./secrets/secret_redis_pswd
 
 volumes:
   pgdata-untitled-python-project-1:
     name: pgdata-untitled-python-project-1
   pgadmindata-untitled-python-project-1:
     name: pgadmindata-untitled-python-project-1
+  redisdata-untitled-python-project-1:
+    name: redisdata-untitled-python-project-1

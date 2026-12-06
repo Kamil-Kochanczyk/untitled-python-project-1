@@ -26,7 +26,7 @@ class AccessTokenPayload(BaseModel):
     iat: AwareDatetime
     exp: AwareDatetime
     jti: UUID4
-    type: Literal["access"]
+    type: Literal["access", "ws-access"]
 
     @field_serializer("sub", "jti", mode="plain")
     def jti_str(self, value: Any) -> Any:

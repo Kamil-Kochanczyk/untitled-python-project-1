@@ -1,6 +1,7 @@
 import datetime as dt
 import secrets
 import uuid
+from typing import Literal
 
 import jwt
 from pydantic import UUID4, ValidationError
@@ -28,17 +29,22 @@ from untitled_python_project_1.users.exceptions import UserDeactivatedError
 from untitled_python_project_1.users.service import is_user_active
 
 
-def create_access_token(data: AccessTokenProvidedData) -> str:
+def create_access_token(data: AccessTokenProvidedData, *, for_websockets: bool = False) -> str:
     auth_settings = AuthSettings.get_auth_settings()
     now = dt.datetime.now(tz=dt.UTC)
+    exp = (
+        (now + dt.timedelta(seconds=auth_settings.jwt_access_token_ws_expire_sec))
+        if for_websockets
+        else (now + dt.timedelta(minutes=auth_settings.jwt_access_token_expire_min))
+    )
     payload = AccessTokenPayload(
         sub=data.sub,
         iss=auth_settings.jwt_iss,
         aud=auth_settings.jwt_aud,
         iat=now,
-        exp=now + dt.timedelta(minutes=auth_settings.jwt_access_token_expire_min),
+        exp=exp,
         jti=uuid.uuid4(),
-        type="access",
+        type=("ws-access" if for_websockets else "access"),
     )
     strict_jwt = jwt.PyJWT(options={"enforce_minimum_key_length": True})
     try:
@@ -51,7 +57,9 @@ def create_access_token(data: AccessTokenProvidedData) -> str:
         raise ValueError("Secret too short") from ike
 
 
-def verify_access_token(encoded: str) -> AccessTokenPayload:
+def verify_access_token(
+    encoded: str, expected_type: Literal["access", "ws-access"] = "access"
+) -> AccessTokenPayload:
     auth_settings = AuthSettings.get_auth_settings()
     strict_jwt = jwt.PyJWT(options={"enforce_minimum_key_length": True})
     try:
@@ -73,6 +81,8 @@ def verify_access_token(encoded: str) -> AccessTokenPayload:
                 "require": ["sub", "iss", "aud", "iat", "exp", "jti", "type"],
             },
         )
+        if claims["type"] != expected_type:
+            raise InvalidCredentialsError
     except jwt.PyJWTError as exc:
         raise InvalidCredentialsError from exc
     try:
