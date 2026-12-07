@@ -1,0 +1,80 @@
+# this file is the overlay for the docker-compose-dev.yml file
+# it is suppossed to be merged with the docker-compose-dev.yml file to enable debugging of fastapi containers
+# the options specified here will override and/or merge with the options in the docker-compose-dev.yml file
+# docker compose -f docker-compose-dev.yml -f docker-compose-debug.yml up --build
+# note that this file preserves the ability to hot reload
+name: untitled-python-project-1-debug
+
+# start debugpy in each FastAPI container and expose its port for VS Code to attach
+services:
+  app8000:
+    command:
+      - python
+      - -m
+      - debugpy
+      - --listen
+      - 0.0.0.0:5678
+      - --wait-for-client
+      - --configure-subProcess
+      - "true"
+      - -m
+      - uvicorn
+      - untitled_python_project_1.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --reload
+    ports:
+      - 8000:8000
+      - 5678:5678
+  app8001:
+    command:
+      - python
+      - -m
+      - debugpy
+      - --listen
+      - 0.0.0.0:5678
+      - --wait-for-client
+      - --configure-subProcess
+      - "true"
+      - -m
+      - uvicorn
+      - untitled_python_project_1.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --reload
+    ports:
+      - 8001:8000
+      - 5679:5678
+  app8002:
+    command:
+      - python
+      - -m
+      - debugpy
+      - --listen
+      - 0.0.0.0:5678
+      - --wait-for-client
+      - --configure-subProcess
+      - "true"
+      - -m
+      - uvicorn
+      - untitled_python_project_1.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --reload
+    ports:
+      - 8002:8000
+      - 5680:5678
+
+volumes:
+  pgdata-untitled-python-project-1-dev-test:
+    external: true
+  pgadmindata-untitled-python-project-1-dev-test:
+    external: true
+  redisdata-untitled-python-project-1-dev-test:
+    external: true

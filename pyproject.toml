@@ -24,7 +24,7 @@ dependencies = [
 license = "MIT"
 license-files = ["LICENSE"]
 classifiers = [
-    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.15",
     "Operating System :: OS Independent"
 ]
 
@@ -49,6 +49,7 @@ module-name = "untitled_python_project_1"
 [dependency-groups]
 dev = [
     "celery-types>=0.26.0",
+    "debugpy>=1.8.22",
     "detect-secrets>=1.5.0",
     "mypy>=2.4.1",
     "nox-uv>=0.8.0",

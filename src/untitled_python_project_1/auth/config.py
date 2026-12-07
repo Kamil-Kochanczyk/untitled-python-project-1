@@ -15,7 +15,7 @@ class AuthSettings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
-        secrets_dir="./secrets",
+        secrets_dir="/run/secrets",  # docker compose secrets are automatically stored there
     )
 
     jwt_alg: Annotated[Literal["HS256"], Field(alias="JWT_ALG")]
@@ -38,7 +38,9 @@ class AuthSettings(BaseSettings):
     secret: Annotated[
         SecretStr,
         Field(
-            validation_alias=AliasChoices("secret", "secret_key", "secret_jwt", "secret_jwt_secret")
+            validation_alias=AliasChoices(
+                "jwt-secret", "secret", "secret_key", "secret_jwt", "secret_jwt_secret"
+            )
         ),
     ]
 

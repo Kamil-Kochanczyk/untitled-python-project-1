@@ -13,7 +13,7 @@ class GlobalSettings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
-        secrets_dir="./secrets",
+        secrets_dir="/run/secrets",  # docker compose secrets are automatically stored there
     )
 
     mode: Annotated[Literal["dev", "prod", "test"], Field(alias="MODE")]
@@ -25,14 +25,19 @@ class GlobalSettings(BaseSettings):
 
     fastapiuser_pswd: Annotated[
         SecretStr,
-        Field(validation_alias=AliasChoices("fastapiuser_pswd", "secret_fastapiuser_pswd")),
+        Field(
+            validation_alias=AliasChoices(
+                "fastapiuser-password", "fastapiuser_pswd", "secret_fastapiuser_pswd"
+            )
+        ),
     ]
 
     redis_host: Annotated[str, Field(alias="REDIS_HOST")]
     redis_port: Annotated[int, Field(alias="REDIS_PORT", ge=1, le=65535)]
 
     redis_pswd: Annotated[
-        SecretStr, Field(validation_alias=AliasChoices("redis_pswd", "secret_redis_pswd"))
+        SecretStr,
+        Field(validation_alias=AliasChoices("redis-password", "redis_pswd", "secret_redis_pswd")),
     ]
 
     @property

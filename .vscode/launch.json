@@ -1,0 +1,58 @@
+// this file allows VS Code to attach a debugger to a running fastapi process inside a Docker container
+// the fastapi process must be running before the debugger can attach to it, so make sure to start the container first
+// when you debug a normal app running directly on your machine, VS Code launches or attaches directly to a process running on your host operating system
+// VS Code can peek right inside its memory, set breakpoints, step through lines of code, and inspect variables
+// when you dockerize an app, your code runs inside an isolated container - essentially a lightweight virtualized environment with its own file system and process space
+// VS Code can't directly inspect container memory out of the box because the process isn't running on your host system
+{
+    "configurations": [
+        {
+            "name": "Docker: Attach to FastAPI 8000",
+            "type": "debugpy",
+            "request": "attach",
+            "connect": {
+                "host": "localhost",
+                "port": 5678
+            },
+            "pathMappings": [
+                {
+                    "localRoot": "${workspaceFolder}",
+                    "remoteRoot": "/app"
+                }
+            ],
+            "justMyCode": true
+        },
+        {
+            "name": "Docker: Attach to FastAPI 8001",
+            "type": "debugpy",
+            "request": "attach",
+            "connect": {
+                "host": "localhost",
+                "port": 5679
+            },
+            "pathMappings": [
+                {
+                    "localRoot": "${workspaceFolder}",
+                    "remoteRoot": "/app"
+                }
+            ],
+            "justMyCode": true
+        },
+        {
+            "name": "Docker: Attach to FastAPI 8002",
+            "type": "debugpy",
+            "request": "attach",
+            "connect": {
+                "host": "localhost",
+                "port": 5680
+            },
+            "pathMappings": [
+                {
+                    "localRoot": "${workspaceFolder}",
+                    "remoteRoot": "/app"
+                }
+            ],
+            "justMyCode": true
+        }
+    ]
+}
