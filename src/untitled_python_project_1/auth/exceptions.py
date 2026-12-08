@@ -1,4 +1,5 @@
 from fastapi import HTTPException, status
+from pydantic import UUID4
 
 
 class InvalidCredentialsError(HTTPException):
@@ -19,11 +20,13 @@ class LogInInvalidError(HTTPException):
 
 
 class RefreshTokenReusedError(HTTPException):
-    def __init__(self) -> None:
+    def __init__(self, uid: UUID4, *, grace_period_tolerated: bool) -> None:
         super().__init__(
             status.HTTP_401_UNAUTHORIZED,
             "Refresh token reuse detected",
         )
+        self.uid = uid
+        self.grace_period_tolerated = grace_period_tolerated
 
 
 class UnauthorizedError(HTTPException):

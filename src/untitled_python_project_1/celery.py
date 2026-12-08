@@ -27,6 +27,10 @@ celery_app = Celery(
             "task": "untitled_python_project_1.tasks.cleanup.clean_revoked_session_families",
             "schedule": 60.0,
         },
+        "cleanup-successors_after_grace_period-every-10-seconds": {
+            "task": "untitled_python_project_1.tasks.cleanup.clean_successors_after_grace_period",
+            "schedule": 10.0,
+        },
     },
 )
 

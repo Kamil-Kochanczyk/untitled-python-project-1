@@ -24,8 +24,13 @@ from untitled_python_project_1.auth.schemas import (
     AccessTokenProvidedData,
     RefreshTokenVerificationInfo,
 )
-from untitled_python_project_1.auth.utils import hash_token
+from untitled_python_project_1.auth.utils import (
+    decrypt_refresh_token,
+    encrypt_refresh_token,
+    hash_token,
+)
 from untitled_python_project_1.users.exceptions import UserDeactivatedError
+from untitled_python_project_1.users.models import User
 from untitled_python_project_1.users.service import is_user_active
 
 
@@ -164,24 +169,29 @@ async def verify_refresh_token(
         raise UnauthorizedError
 
     # region grace period
-    # auth_settings = AuthSettings.get_auth_settings()
+    auth_settings = AuthSettings.get_auth_settings()
 
-    # if db_refresh_token.used_at is not None:
-    #     now = dt.datetime.now(tz=dt.UTC)
-    #     grace_period = dt.timedelta(seconds=auth_settings.refresh_token_grace_sec)
-    #     if (now - db_refresh_token.used_at) >= grace_period:
-    #         raise RefreshTokenReusedError
-    # else:
-    #     # don't allow this to be run by requests tolerated within grace period
-    #     # otherwise, grace period can be extended indefinitely
-    #     db_refresh_token.used_at = dt.datetime.now(tz=dt.UTC)
+    if db_refresh_token.used_at is not None:
+        grace_period_tolerated = True
+        now = dt.datetime.now(tz=dt.UTC)
+        grace_period = dt.timedelta(seconds=auth_settings.refresh_token_grace_sec)
+        if (now - db_refresh_token.used_at) >= grace_period:
+            grace_period_tolerated = False
+        raise RefreshTokenReusedError(
+            uid=db_refresh_token.session_family.uid,
+            grace_period_tolerated=grace_period_tolerated,
+        )
+
+    # don't allow this to be run by requests tolerated within grace period
+    # otherwise, grace period can be extended indefinitely
+    db_refresh_token.used_at = dt.datetime.now(tz=dt.UTC)
     # endregion
 
     # region no grace period
-    if db_refresh_token.used_at is not None:
-        raise RefreshTokenReusedError
+    # if db_refresh_token.used_at is not None:
+    #     raise RefreshTokenReusedError
 
-    db_refresh_token.used_at = dt.datetime.now(tz=dt.UTC)
+    # db_refresh_token.used_at = dt.datetime.now(tz=dt.UTC)
     # endregion
 
     if commit:
@@ -202,23 +212,86 @@ async def revoke_session_family(
         await async_session.commit()
 
 
+async def revoke_all_session_families_of_user(
+    async_session: AsyncSession, uid: UUID4, *, commit: bool
+) -> None:
+    user = await async_session.get(User, uid, options=[selectinload(User.session_families)])
+    if user is None:
+        raise UnauthorizedError
+    for session_family in user.session_families:
+        session_family.is_revoked = True
+    if commit:
+        await async_session.commit()
+
+
+async def mark_successor(
+    async_session: AsyncSession,
+    parent_refresh_token: str,
+    successor_refresh_token: str,
+    *,
+    commit: bool,
+) -> None:
+    db_parent = await get_db_refresh_token(async_session, parent_refresh_token)
+    db_successor = await get_db_refresh_token(async_session, successor_refresh_token)
+    db_parent.successor = db_successor
+    db_parent.successor_encrypted = encrypt_refresh_token(successor_refresh_token)
+    if commit:
+        await async_session.commit()
+
+
+async def get_successor(async_session: AsyncSession, parent_refresh_token: str) -> str | None:
+    stmt = select(RefreshToken.successor_encrypted).where(
+        RefreshToken.hashed_rt == hash_token(parent_refresh_token),
+        RefreshToken.successor_id.is_not(None),
+    )
+    result = await async_session.execute(stmt)
+    encrypted_token = result.scalar_one_or_none()
+    if encrypted_token is None:
+        return None
+    return decrypt_refresh_token(encrypted_token)
+
+
 async def refresh_tokens(
     async_session: AsyncSession, refresh_token: str
 ) -> tuple[AccessTokenOut, str]:
-    exc: RefreshTokenReusedError | UserDeactivatedError | None = None
+
+    exc: RefreshTokenReusedError | UnauthorizedError | None = None
+
     async with async_session.begin():
         try:
             info = await verify_refresh_token(async_session, refresh_token, commit=False)
             rotated_refresh_token = await create_refresh_token(
                 async_session, info.uid, session_family_id=info.sfid, commit=False
             )
+            await mark_successor(
+                async_session,
+                parent_refresh_token=refresh_token,
+                successor_refresh_token=rotated_refresh_token,
+                commit=False,
+            )
             new_access_token = create_access_token(AccessTokenProvidedData(sub=info.uid))
             new_access_token_out = AccessTokenOut(access_token=new_access_token)
-        except (RefreshTokenReusedError, UserDeactivatedError) as error:
-            await revoke_session_family(async_session, refresh_token, commit=False)
-            exc = error
+        except RefreshTokenReusedError as rtre:
+            if rtre.grace_period_tolerated:
+                potential_successor = await get_successor(
+                    async_session, parent_refresh_token=refresh_token
+                )
+                if potential_successor is None:
+                    raise RuntimeError(
+                        "Reused refresh token has no successor assigned within valid grace period"
+                    ) from rtre
+                rotated_refresh_token = potential_successor
+                new_access_token = create_access_token(AccessTokenProvidedData(sub=rtre.uid))
+                new_access_token_out = AccessTokenOut(access_token=new_access_token)
+            else:
+                await revoke_all_session_families_of_user(async_session, rtre.uid, commit=False)
+                exc = rtre
+        except UserDeactivatedError as ude:
+            await revoke_all_session_families_of_user(async_session, ude.uid, commit=False)
+            exc = UnauthorizedError()
+            exc.__cause__ = ude
+
     if exc is not None:
-        if isinstance(exc, UserDeactivatedError):
-            raise UnauthorizedError from exc
         raise exc
+
     return new_access_token_out, rotated_refresh_token

@@ -1,6 +1,6 @@
 import datetime as dt
 import uuid
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, String, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -73,7 +73,37 @@ class RefreshToken(Base):
 
     # detects refresh token reuse
     # also needed for tolerating already used refresh tokens within a given grace period (for concurrent requests)
-    used_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    used_at: Mapped[dt.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+
+    # unique=True ensures one-to-one self-referential relationship
+    # each refresh token can have only one successor
+    # each successor can correspond to only one parent refreth token
+    # this prevents refersh token tree sprawling during rotations
+    successor_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("public.refresh_tokens.rtid"), nullable=True, unique=True
+    )
+
+    # if we don't need explicit one-to-one constraint
+    # or if we want to make the model simpler
+    # successor_encrypted is enough for grace period handling
+    # and successor_id can be safely removed
+    successor_encrypted: Mapped[str | None] = mapped_column(
+        String(ac.MAX_LEN_SUCCESSOR_ENCRYPTED), nullable=True
+    )
+
+    successor: Mapped[Optional["RefreshToken"]] = relationship(
+        back_populates="parent",
+        lazy="raise_on_sql",
+        remote_side=[
+            rtid
+        ],  # remote side is the "other" (original) column of the foreign key column
+    )
+
+    parent: Mapped[Optional["RefreshToken"]] = relationship(
+        back_populates="successor", lazy="raise_on_sql"
+    )
 
     # one-to-many -> one session family can have many refresh tokens
     session_family: Mapped["SessionFamily"] = relationship(

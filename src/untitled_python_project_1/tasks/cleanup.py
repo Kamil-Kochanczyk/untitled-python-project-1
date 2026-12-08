@@ -1,9 +1,12 @@
-from sqlalchemy import create_engine, delete, func, select
+import datetime as dt
+
+from sqlalchemy import create_engine, delete, func, select, update
 from sqlalchemy.orm import sessionmaker
 
 import untitled_python_project_1.auth.models as _auth_models
 import untitled_python_project_1.chats.models as _chats_models  # noqa: F401
 import untitled_python_project_1.users.models as _users_models  # noqa: F401
+from untitled_python_project_1.auth.config import AuthSettings
 from untitled_python_project_1.celery import celery_app, celery_logger
 from untitled_python_project_1.config import GlobalSettings
 
@@ -63,10 +66,33 @@ def clean_revoked_session_families() -> None:
         session.commit()
 
 
+@celery_app.task
+def clean_successors_after_grace_period() -> None:
+    with Session() as session:
+        now = dt.datetime.now(tz=dt.UTC)
+        grace_period = dt.timedelta(
+            seconds=AuthSettings.get_auth_settings().refresh_token_grace_sec
+        )
+        stmt = (
+            update(_auth_models.RefreshToken)
+            .where(
+                _auth_models.RefreshToken.used_at <= (now - grace_period),
+                _auth_models.RefreshToken.successor_id.is_not(None),
+            )
+            .values(successor_id=None, successor_encrypted=None)
+            .returning(_auth_models.RefreshToken.rtid)
+        )
+        rows = session.scalars(stmt).all()
+        for refresh_token_id in rows:
+            celery_logger.info(refresh_token_id)
+        session.commit()
+
+
 def main() -> None:
     try:
         clean_expired_session_families()
         clean_revoked_session_families()
+        clean_successors_after_grace_period()
     finally:
         engine.dispose()
 
