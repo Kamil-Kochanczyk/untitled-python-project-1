@@ -1,0 +1,26 @@
+# this file is the overlay for the docker-compose-dev.yml file
+# it is suppossed to be merged with the docker-compose-dev.yml file to enable running tests inside fastapi containers
+# the options specified here will override and/or merge with the options in the docker-compose-dev.yml file
+# docker compose -f docker-compose-dev.yml -f docker-compose-test-noxfile.yml up --build --abort-on-container-exit --exit-code-from app8000 app8000
+name: untitled-python-project-1-test-noxfile
+
+services:
+  app8000:
+    image: upp1:devbuilder
+    build:
+      context: .
+      target: devbuilder
+    command:
+      - sh
+      - -c
+      - nox
+    volumes:
+      - type: bind
+        source: ./htmlcov
+        target: /app/htmlcov
+
+volumes:
+  pgdata-untitled-python-project-1-dev-test:
+    external: true
+  redisdata-untitled-python-project-1-dev-test:
+    external: true

@@ -18,7 +18,7 @@ x-appbase: &appbase
     - fastapiuser-password
     - jwt-secret
     - redis-password
-  image: upp1:dev
+  image: upp1:devruntime
   build:
     context: .
     target: devruntime

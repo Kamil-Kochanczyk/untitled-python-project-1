@@ -33,4 +33,6 @@ def test(session: nox.Session) -> None:
 @session(requires=["test"], uv_groups=DEV_GROUPS, default=True)
 def merge_report(session: nox.Session) -> None:
     session.run("coverage", "combine")
+    # generate report even if threshold not reached
+    session.run("coverage", "html", "--fail-under=0")
     session.run("coverage", "report", "--show-missing")
