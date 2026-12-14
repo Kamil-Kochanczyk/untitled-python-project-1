@@ -45,9 +45,9 @@ async def get_optional_current_user(
     payload = verify_access_token(access_token)
     user = await us.get_user(async_session, payload.sub)
     if user is None:
-        raise UserNotFoundError(payload.sub)
+        return None
     if not user.is_active:
-        raise UserDeactivatedError(user.uid)
+        return None
     return user
 
 

@@ -47,7 +47,7 @@ async def get_all_users(async_session: AsyncSessionDep) -> list[UserOut]:
     app_mode = GlobalSettings.get_global_settings().mode
     if app_mode in {"dev", "test"}:
         return await us.get_all_users(async_session)
-    return []
+    raise UnauthorizedError
 
 
 @router.get("/me")

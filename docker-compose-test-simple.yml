@@ -10,17 +10,41 @@ services:
     build:
       context: .
       target: devbuilder
+    env_file:
+      - ./.env.test
     command:
       - sh
       - -c
-      - coverage erase && pytest tests --cov --cov-report=html --cov-branch
+      - coverage erase && pytest tests --cov --cov-report=html --cov-branch -n auto
     volumes:
       - type: bind
         source: ./htmlcov
         target: /app/htmlcov
+  app8001:
+    image: upp1:devbuilder
+    build:
+      context: .
+      target: devbuilder
+  app8002:
+    image: upp1:devbuilder
+    build:
+      context: .
+      target: devbuilder
+  celerybeat:
+    image: upp1:devbuilder
+    build:
+      context: .
+      target: devbuilder
+  celeryworker:
+    image: upp1:devbuilder
+    build:
+      context: .
+      target: devbuilder
 
 volumes:
   pgdata-untitled-python-project-1-dev-test:
+    external: true
+  pgadmindata-untitled-python-project-1-dev-test:
     external: true
   redisdata-untitled-python-project-1-dev-test:
     external: true

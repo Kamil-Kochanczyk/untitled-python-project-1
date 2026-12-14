@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from typing import Annotated, Literal
 
@@ -10,10 +11,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class GlobalSettings(BaseSettings):
     model_config = SettingsConfigDict(
         case_sensitive=True,
-        env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
-        secrets_dir="/run/secrets",  # docker compose secrets are automatically stored there
+        secrets_dir=os.environ.get("APP_SECRETS_DIR", "/run/secrets"),
     )
 
     mode: Annotated[Literal["dev", "prod", "test"], Field(alias="MODE")]
@@ -34,6 +34,7 @@ class GlobalSettings(BaseSettings):
 
     redis_host: Annotated[str, Field(alias="REDIS_HOST")]
     redis_port: Annotated[int, Field(alias="REDIS_PORT", ge=1, le=65535)]
+    redis_db_number: Annotated[int, Field(alias="REDIS_DB_NUMBER", ge=0, le=15)]
 
     redis_pswd: Annotated[
         SecretStr,
@@ -54,7 +55,7 @@ class GlobalSettings(BaseSettings):
 
     @property
     def get_redis_url(self) -> str:
-        return f"redis://:{self.redis_pswd.get_secret_value()}@{self.redis_host}:{self.redis_port}"
+        return f"redis://:{self.redis_pswd.get_secret_value()}@{self.redis_host}:{self.redis_port}/{self.redis_db_number}"
 
     @staticmethod
     @lru_cache

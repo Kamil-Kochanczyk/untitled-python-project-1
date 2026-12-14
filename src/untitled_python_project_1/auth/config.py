@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from typing import Annotated, Literal
 
@@ -12,10 +13,9 @@ import untitled_python_project_1.auth.constants as ac
 class AuthSettings(BaseSettings):
     model_config = SettingsConfigDict(
         case_sensitive=True,
-        env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
-        secrets_dir="/run/secrets",  # docker compose secrets are automatically stored there
+        secrets_dir=os.environ.get("APP_SECRETS_DIR", "/run/secrets"),
     )
 
     jwt_alg: Annotated[Literal["HS256"], Field(alias="JWT_ALG")]

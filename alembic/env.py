@@ -33,6 +33,13 @@ target_metadata = Base.metadata
 # ... etc.
 
 
+def get_database_url() -> str:
+    url = config.get_main_option("sqlalchemy.url")
+    if url:
+        return url
+    return GlobalSettings.get_global_settings().get_db_url_psycopg_async_dialect
+
+
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode.
 
@@ -45,10 +52,8 @@ def run_migrations_offline() -> None:
     script output.
 
     """
-    # url = config.get_main_option("sqlalchemy.url")
-    url = GlobalSettings.get_global_settings().get_db_url_psycopg_async_dialect
     context.configure(
-        url=url,
+        url=get_database_url(),
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
@@ -68,9 +73,8 @@ def do_run_migrations(connection: Connection) -> None:
 async def run_async_migrations() -> None:
     """In this scenario we need to create an Engine and associate a connection with the context."""
     section = config.get_section(config.config_ini_section, {})
-    section["sqlalchemy.url"] = (
-        GlobalSettings.get_global_settings().get_db_url_psycopg_async_dialect
-    )
+    section["sqlalchemy.url"] = get_database_url()
+
     connectable = async_engine_from_config(
         section,
         prefix="sqlalchemy.",

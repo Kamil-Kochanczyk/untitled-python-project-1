@@ -49,14 +49,20 @@ module-name = "untitled_python_project_1"
 
 [dependency-groups]
 dev = [
+    "asgi-lifespan>=2.1.0",
     "celery-types>=0.26.0",
     "debugpy>=1.8.22",
     "detect-secrets>=1.5.0",
+    "factory-boy>=3.3.3",
+    "factory-boy-sqlalchemy>=0.0.3",
+    "faker>=40.69.0",
     "mypy>=2.4.1",
     "nox-uv>=0.8.0",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",
+    "pytest-xdist>=3.9.0",
     "ruff>=0.17.4",
 ]
 
@@ -169,6 +175,8 @@ ignore = [
 
 [tool.mypy]
 python_version = "3.12"
+# add extra directories to search for when finding source code
+mypy_path = "$MYPY_CONFIG_FILE_DIR/src"
 strict = true
 warn_return_any = true
 warn_unused_configs = true
@@ -178,10 +186,10 @@ check_untyped_defs = true
 no_implicit_reexport = true
 warn_redundant_casts = true
 warn_unused_ignores = true
-exclude = ["test", "tests"]
+# exclude = ["test", "tests"]
 # enable_error_code = ["ignore-without-code"]
 
-[tool.pytest]
+[tool.pytest.ini_options]
 # register custom marks to prevent warnings
 # everything after ":" is an optional description of the marker
 markers = [
@@ -192,6 +200,10 @@ markers = [
 # change from "prepend" to "importlib"
 # this allows identical file names across different subdirectories in the test directory
 addopts = ["--import-mode=importlib"]
+# default event loop lifetime for async fixtures
+asyncio_default_fixture_loop_scope = "function"
+# default event loop lifetime for async test functions
+asyncio_default_test_loop_scope = "function"
 
 [tool.coverage.run]
 source = ["src/untitled_python_project_1"]
