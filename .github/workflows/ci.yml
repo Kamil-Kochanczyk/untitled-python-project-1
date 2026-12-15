@@ -1,0 +1,183 @@
+name: Review (lint, format, typecheck) and test Python app
+
+# pull_request runs on:
+# - opening PR, reopening PR or updating the head of the source brach (adding new commits to PR)
+# push runs on:
+# - pushing a commit or a tag
+on:
+  pull_request:
+    branches:
+      - master
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+# limit GITHUB_TOKEN's permissions
+# least-privilege principle: grant a workflow only the access it needs (reading repo code)
+permissions:
+  contents: read
+
+# for pull requests:
+# - TLDR: cancel redundant runs
+# - head_ref is not none, so workflow + head_ref groups by branches
+# - for updated PR on the SAME branch, the ongoing workflow is cancelled and new one is started
+# - cancellation is OK because we assume that new PR already "contains" previous PR
+# - by "new" we mean "previous" but updated with new commits
+# for pushes:
+# - TLDR: run to completion (don't cancel)
+# - head_ref is none, so workflow alone (without run_id) would pose problems
+# - commitB's workflow would cancel the ongoing commitA's workflow
+# - cancellation isn't OK
+# - we add unique run_id so that each new push workflow is in a unique group and doesn't cancel previous ones
+# for dispatches:
+# - like for pushes (run to completion, don't cancel)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+
+  review:
+    name: Lint and format with Ruff, typecheck with Mypy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.0.0
+        with:
+          python-version-file: ".python-version"
+
+      - name: Install UV
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+
+      - name: Install the project
+        run: uv sync --locked --group dev
+
+      - name: Lint and format with Ruff
+        run: |
+          uv run ruff check . --output-format=github
+          uv run ruff format --check .
+
+      - name: Typecheck with Mypy
+        if: ${{ !cancelled() }}
+        run: uv run mypy .
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.0.0
+        with:
+          python-version-file: ".python-version"
+
+      # env vars for .env.test should defined in the repo
+      - name: Set up env file
+        run: |
+          touch ./.env
+          cat << 'EOF' > ./.env.test
+          MODE=${{ vars.TEST_MODE }}
+          DB_USER=${{ vars.TEST_DB_USER }}
+          DB_HOST=${{ vars.TEST_DB_HOST }}
+          DB_PORT=${{ vars.TEST_DB_PORT }}
+          DB_NAME=${{ vars.TEST_DB_NAME }}
+          REDIS_HOST=${{ vars.TEST_REDIS_HOST }}
+          REDIS_PORT=${{ vars.TEST_REDIS_PORT }}
+          REDIS_DB_NUMBER=${{ vars.TEST_REDIS_DB_NUMBER }}
+          JWT_ALG=${{ vars.TEST_JWT_ALG }}
+          JWT_ISS=${{ vars.TEST_JWT_ISS }}
+          JWT_AUD=${{ vars.TEST_JWT_AUD }}
+          JWT_ACCESS_TOKEN_EXPIRE_MIN=${{ vars.TEST_JWT_ACCESS_TOKEN_EXPIRE_MIN }}
+          JWT_ACCESS_TOKEN_WS_EXPIRE_SEC=${{ vars.TEST_JWT_ACCESS_TOKEN_WS_EXPIRE_SEC }}
+          REFRESH_TOKEN_EXPIRE_DAYS=${{ vars.TEST_REFRESH_TOKEN_EXPIRE_DAYS }}
+          REFRESH_TOKEN_GRACE_SEC=${{ vars.TEST_REFRESH_TOKEN_GRACE_SEC }}
+          EOF
+
+      # secrets should be defined in the repo
+      - name: Set up secrets dir
+        env:
+          FASTAPIUSER_PSWD: ${{ secrets.FASTAPIUSER_PSWD }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          PGADMIN_PSWD: ${{ secrets.PGADMIN_PSWD }}
+          POSTGRES_PSWD: ${{ secrets.POSTGRES_PSWD }}
+          REDIS_PSWD: ${{ secrets.REDIS_PSWD }}
+        run: |
+          mkdir -p ./secrets
+          chmod 700 ./secrets
+          printf '%s' "$FASTAPIUSER_PSWD" > ./secrets/secret_fastapiuser_pswd
+          chmod 600 ./secrets/secret_fastapiuser_pswd
+          printf '%s' "$JWT_SECRET" > ./secrets/secret_jwt_secret
+          chmod 600 ./secrets/secret_jwt_secret
+          printf '%s' "$PGADMIN_PSWD" > ./secrets/secret_pgadmin_pswd
+          chmod 600 ./secrets/secret_pgadmin_pswd
+          printf '%s' "$POSTGRES_PSWD" > ./secrets/secret_postgres_pswd
+          chmod 600 ./secrets/secret_postgres_pswd
+          printf '%s' "$REDIS_PSWD" > ./secrets/secret_redis_pswd
+          chmod 600 ./secrets/secret_redis_pswd
+
+      - name: Set up Docker Buildx
+        id: buildx
+        uses: docker/setup-buildx-action@v4
+        with:
+          driver: docker-container
+
+      - name: Build Python app image needed for tests
+        uses: docker/build-push-action@v7.0.0
+        with:
+          file: ./Dockerfile
+          context: ./
+          target: devbuilder
+          # load the image into the runner's local Docker Engine
+          load: true
+          push: false
+          builder: ${{ steps.buildx.outputs.name }}
+          tags: upp1:devbuilder
+          # try to reuse Docker build layers saved in GitHub Actions' cache (cache is scoped to the repo), avoiding repeated work
+          cache-from: type=gha,scope=upp1-devbuilder
+          # save this build's layers to that cache, cache both intermediate and final layers, speeding up future builds
+          cache-to: type=gha,mode=max,scope=upp1-devbuilder
+
+      - name: Set FastAPI user password in init SQL
+        env:
+          FASTAPIUSER_PSWD: ${{ secrets.FASTAPIUSER_PSWD }}
+        run: python scripts/set_fastapiuser_password.py set
+
+      # we have "external: true" set in testing compose files so we should create volumes explicitly
+      - name: Create docker volumes
+        run: |
+          docker volume create "pgdata-untitled-python-project-1-dev-test"
+          docker volume create "pgadmindata-untitled-python-project-1-dev-test"
+          docker volume create "redisdata-untitled-python-project-1-dev-test"
+
+      # note: if tests for websockets or celery are added, this step will probably need to be updated
+      - name: Run tests
+        run: docker compose -f docker-compose-dev.yml -f docker-compose-test-noxfile.yml up --no-build --abort-on-container-exit --exit-code-from app8000 app8000
+
+      - name: Upload final coverage report
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: coverage-html-combined
+          path: htmlcov/
+          if-no-files-found: warn
+
+      - name: Restore init SQL
+        if: always()
+        run: python scripts/set_fastapiuser_password.py restore
+
+      - name: Clean up
+        if: always()
+        run: |
+          docker compose -f docker-compose-dev.yml -f docker-compose-test-noxfile.yml down
+          rm -rf ./.env.test ./secrets

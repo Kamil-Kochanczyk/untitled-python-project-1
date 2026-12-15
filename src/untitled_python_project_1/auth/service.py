@@ -216,9 +216,7 @@ async def revoke_all_session_families_of_user(
     async_session: AsyncSession, uid: UUID4, *, commit: bool
 ) -> None:
     result = await async_session.execute(
-        select(User)
-        .where(User.uid == uid)
-        .options(selectinload(User.session_families))
+        select(User).where(User.uid == uid).options(selectinload(User.session_families))
     )
     user = result.scalar_one_or_none()
     if user is None:
