@@ -8,6 +8,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from tests.conftest import _auth_headers
 from untitled_python_project_1.auth import constants as ac
 from untitled_python_project_1.auth.config import AuthSettings
 from untitled_python_project_1.auth.models import RefreshToken, SessionFamily
@@ -98,7 +99,7 @@ async def test_login_deactivated_user(
     )
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
-    assert response.json()["message"] == f"User with uid {user.uid} is deactivated."
+    assert response.json()["detail"] == f"User with uid {user.uid} is deactivated."
 
 
 @pytest.mark.parametrize(
@@ -430,11 +431,10 @@ async def test_get_websocket_token_success(
     async_user_factory: AsyncFactory[User],
 ) -> None:
     user = await async_user_factory()
-    access_token = create_access_token(AccessTokenProvidedData(sub=user.uid))
 
     response = await async_client_no_lifespan.get(
         "/auth/ws-token",
-        headers={"Authorization": f"Bearer {access_token}"},
+        headers=_auth_headers(user.uid),
     )
 
     assert response.status_code == status.HTTP_200_OK
@@ -452,6 +452,7 @@ async def test_get_websocket_token_missing_credentials(
 ) -> None:
     response = await async_client_no_lifespan.get("/auth/ws-token")
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
+    assert response.json()["detail"] == "Not authenticated"
 
 
 @pytest.mark.asyncio(loop_scope="function")
@@ -491,15 +492,14 @@ async def test_get_websocket_token_user_not_found(
     faker: Faker,
 ) -> None:
     fake_uid = faker.uuid4(cast_to=None)
-    access_token = create_access_token(AccessTokenProvidedData(sub=fake_uid))
 
     response = await async_client_no_lifespan.get(
         "/auth/ws-token",
-        headers={"Authorization": f"Bearer {access_token}"},
+        headers=_auth_headers(fake_uid),
     )
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
-    assert response.json()["message"] == (
+    assert response.json()["detail"] == (
         f"User with uid {fake_uid} not found in the user database."
     )
 
@@ -510,12 +510,11 @@ async def test_get_websocket_token_deactivated_user(
     async_user_factory: AsyncFactory[User],
 ) -> None:
     user = await async_user_factory(is_active=False)
-    access_token = create_access_token(AccessTokenProvidedData(sub=user.uid))
 
     response = await async_client_no_lifespan.get(
         "/auth/ws-token",
-        headers={"Authorization": f"Bearer {access_token}"},
+        headers=_auth_headers(user.uid),
     )
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
-    assert response.json()["message"] == f"User with uid {user.uid} is deactivated."
+    assert response.json()["detail"] == f"User with uid {user.uid} is deactivated."

@@ -1,3 +1,4 @@
+import uuid
 from collections.abc import AsyncGenerator, Generator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -15,6 +16,8 @@ from sqlalchemy.pool import NullPool
 
 from alembic import command
 from untitled_python_project_1.auth.models import RefreshToken, SessionFamily
+from untitled_python_project_1.auth.schemas import AccessTokenProvidedData
+from untitled_python_project_1.auth.service import create_access_token
 from untitled_python_project_1.chats.models import Chat, ChatsUsers, Message
 from untitled_python_project_1.config import GlobalSettings
 from untitled_python_project_1.dependencies import get_async_session, get_async_session_maker
@@ -276,3 +279,8 @@ def client_no_lifespan(app_deps_overridden: FastAPI) -> TestClient:
 def client_lifespan(app_deps_overridden: FastAPI) -> Generator[TestClient]:
     with TestClient(app_deps_overridden) as tc:
         yield tc
+
+
+def _auth_headers(uid: uuid.UUID) -> dict[str, str]:
+    access_token = create_access_token(AccessTokenProvidedData(sub=uid))
+    return {"Authorization": f"Bearer {access_token}"}

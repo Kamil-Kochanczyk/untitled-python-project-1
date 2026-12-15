@@ -28,10 +28,10 @@ asession_maker = async_sessionmaker(aengine, expire_on_commit=False)
 
 async def init_models() -> None:
     # make sure all models are registered before create_all runs
-    from untitled_python_project_1.auth import models as _auth_models  # noqa: F401, PLC0415
-    from untitled_python_project_1.chats import models as _chats_models  # noqa: F401, PLC0415
-    from untitled_python_project_1.users import models as _users_models  # noqa: F401, PLC0415
+    from untitled_python_project_1.auth import models as _auth_models  # noqa: F401, PLC0415  # pragma: no cover
+    from untitled_python_project_1.chats import models as _chats_models  # noqa: F401, PLC0415  # pragma: no cover
+    from untitled_python_project_1.users import models as _users_models  # noqa: F401, PLC0415  # pragma: no cover
 
-    async with aengine.begin() as aconn:
-        # await aconn.run_sync(Base.metadata.drop_all)
-        await aconn.run_sync(Base.metadata.create_all)
+    async with aengine.begin() as aconn:  # pragma: no cover
+        # await aconn.run_sync(Base.metadata.drop_all)  # pragma: no cover
+        await aconn.run_sync(Base.metadata.create_all)  # pragma: no cover

@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from untitled_python_project_1.auth import router as auth_router
 from untitled_python_project_1.chats import router as chats_router
+from untitled_python_project_1.chats.exceptions import ChatNotFoundError
 from untitled_python_project_1.database import asession_maker
 from untitled_python_project_1.redis import RedisClientWrapper
 from untitled_python_project_1.users import router as users_router
@@ -95,7 +96,7 @@ app.include_router(chats_router.router)
 async def user_not_found_error_handler(_: Request, exc: UserNotFoundError) -> JSONResponse:
     return JSONResponse(
         status_code=status.HTTP_404_NOT_FOUND,
-        content={"message": f"User with uid {exc.uid} not found in the user database."},
+        content={"detail": f"User with uid {exc.uid} not found in the user database."},
     )
 
 
@@ -103,7 +104,7 @@ async def user_not_found_error_handler(_: Request, exc: UserNotFoundError) -> JS
 async def user_deactivated_error_handler(_: Request, exc: UserDeactivatedError) -> JSONResponse:
     return JSONResponse(
         status_code=status.HTTP_404_NOT_FOUND,
-        content={"message": f"User with uid {exc.uid} is deactivated."},
+        content={"detail": f"User with uid {exc.uid} is deactivated."},
     )
 
 
@@ -113,7 +114,7 @@ async def username_already_exists_error(
 ) -> JSONResponse:
     return JSONResponse(
         status_code=status.HTTP_409_CONFLICT,
-        content={"message": f"User with username {exc.username} already exists"},
+        content={"detail": f"User with username {exc.username} already exists"},
     )
 
 
@@ -121,7 +122,15 @@ async def username_already_exists_error(
 async def email_already_exists_error(_: Request, exc: EmailAlreadyExistsError) -> JSONResponse:
     return JSONResponse(
         status_code=status.HTTP_409_CONFLICT,
-        content={"message": f"User with email {exc.email} already exists"},
+        content={"detail": f"User with email {exc.email} already exists"},
+    )
+
+
+@app.exception_handler(ChatNotFoundError)
+async def chat_not_found_error_handler(_: Request, exc: ChatNotFoundError) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_404_NOT_FOUND,
+        content={"detail": f"Chat with cid {exc.cid} not found in the chat database."},
     )
 
 

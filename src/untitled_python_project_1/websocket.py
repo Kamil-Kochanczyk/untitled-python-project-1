@@ -9,7 +9,6 @@ from pydantic import UUID4, BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 import untitled_python_project_1.chats.service as cs
-from untitled_python_project_1.auth.exceptions import UnauthorizedError
 from untitled_python_project_1.chats.schemas import MessageIn, MessageOut  # noqa: TC001
 
 # this module is responsible for keeping track of and managing backend-frontend connections
@@ -245,7 +244,9 @@ class UserDisconnectedMessage(WebSocketMessage):
             chat_ids = await cs.get_all_chats_of_user(asession, self.payload)
             recipient_ids: set[UUID4] = set()
             for chat in chat_ids:
-                chat_participants = await cs.get_all_chat_participants(asession, chat.cid)
+                chat_participants = await cs.get_all_chat_participants(
+                    asession, chat.cid, self.payload
+                )
                 recipient_ids.update(participant.uid for participant in chat_participants)
             recipient_ids.discard(self.payload)  # don't notify the disconnecting user
             if recipient_ids:
@@ -262,7 +263,12 @@ class ChatMessageCreateOut(WebSocketMessage):
     async def handle(self, **kwargs: Any) -> None:
         websocket_conn_manager, async_session_maker = WebSocketMessage.get_common_deps(**kwargs)
         async with async_session_maker() as asession:
-            chat_participants = await cs.get_all_chat_participants(asession, self.payload.cid)
+            if self.payload.uid is None:
+                # uid is none for messages of deleted users
+                return
+            chat_participants = await cs.get_all_chat_participants(
+                asession, self.payload.cid, self.payload.uid
+            )
             await websocket_conn_manager.notify_namespace(
                 self.namespace,
                 ServerToClientWebSocketMessage.wrap(self),
@@ -284,12 +290,8 @@ class ChatMessageCreateIn(WebSocketMessage):
         _, async_session_maker = WebSocketMessage.get_common_deps(**kwargs)
         uid: UUID4 = kwargs["uid"]  # automatically raises KeyError
         async with async_session_maker() as asession:
-            if (uid == self.payload.uid) and (
-                await cs.is_user_a_chat_participant(asession, self.payload.uid, self.payload.cid)
-            ):
-                payload_out = await cs.create_chat_message(asession, self.payload)
-                return ChatMessageCreateOut(payload=payload_out)
-            raise UnauthorizedError
+            payload_out = await cs.create_chat_message(asession, self.payload, uid)
+            return ChatMessageCreateOut(payload=payload_out)
 
 
 class WebSocketErrorMessage(WebSocketMessage):

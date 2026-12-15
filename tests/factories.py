@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime as dt
 import secrets
+import uuid
 from collections.abc import Iterable
 
 from factory import faker
@@ -37,7 +38,7 @@ class UserFactory(BaseFactory):
         # fields not saved in the database go here
         password = "Strong-password-123!"  # noqa: S105
 
-    uid = faker.Faker("uuid4")
+    uid = LazyFunction(uuid.uuid4)
     username = faker.Faker("user_name")
     email = faker.Faker("email")
     hashed_password = LazyAttribute(lambda obj: ph.hash(obj.password))
@@ -92,7 +93,7 @@ class SessionFamilyFactory(BaseFactory):
     class Meta:
         model = SessionFamily
 
-    sfid = faker.Faker("uuid4")
+    sfid = LazyFunction(uuid.uuid4)
     user = SubFactory(UserFactory)
     is_revoked = False
     created_at = LazyFunction(lambda: dt.datetime.now(tz=dt.UTC))
@@ -117,7 +118,7 @@ class RefreshTokenFactory(BaseFactory):
     class Params:
         refresh_token = LazyFunction(lambda: secrets.token_urlsafe(NBYTES_REFRESH_TOKEN))
 
-    rtid = faker.Faker("uuid4")
+    rtid = LazyFunction(uuid.uuid4)
     session_family = SubFactory(SessionFamilyFactory)
     hashed_rt = LazyAttribute(lambda obj: hash_token(obj.refresh_token))
     created_at = LazyFunction(lambda: dt.datetime.now(tz=dt.UTC))
@@ -137,7 +138,7 @@ class ChatFactory(BaseFactory):
     class Meta:
         model = Chat
 
-    cid = faker.Faker("uuid4")
+    cid = LazyFunction(uuid.uuid4)
     name = LazyAttribute(lambda obj: obj.type.value if obj.type == ChatType.GROUP else None)
     type = Iterator(ChatType)
     created_at = LazyFunction(lambda: dt.datetime.now(tz=dt.UTC))

@@ -215,7 +215,12 @@ async def revoke_session_family(
 async def revoke_all_session_families_of_user(
     async_session: AsyncSession, uid: UUID4, *, commit: bool
 ) -> None:
-    user = await async_session.get(User, uid, options=[selectinload(User.session_families)])
+    result = await async_session.execute(
+        select(User)
+        .where(User.uid == uid)
+        .options(selectinload(User.session_families))
+    )
+    user = result.scalar_one_or_none()
     if user is None:
         raise UnauthorizedError
     for session_family in user.session_families:

@@ -7,6 +7,7 @@ from fastapi import status
 from fbsa.types import AsyncFactory
 from httpx import AsyncClient
 
+from tests.conftest import _auth_headers
 from untitled_python_project_1.auth.schemas import AccessTokenOut, AccessTokenProvidedData
 from untitled_python_project_1.auth.service import (
     create_access_token,
@@ -32,6 +33,7 @@ async def test_get_all_users_access_depends_on_mode(
     if mode == "prod":
         response = await async_client_no_lifespan.get("/users/")
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        assert response.json()["detail"] == "Unauthorized access"
         return
 
     users = await asyncio.gather(*async_user_factory.create_batch(3))
@@ -53,10 +55,8 @@ async def test_get_current_user_successfully(
     async_client_no_lifespan: AsyncClient, async_user_factory: AsyncFactory[User]
 ) -> None:
     user = await async_user_factory()
-    access_token = create_access_token(AccessTokenProvidedData(sub=user.uid))
-    response = await async_client_no_lifespan.get(
-        "/users/me", headers={"Authorization": f"Bearer {access_token}"}
-    )
+    response = await async_client_no_lifespan.get("/users/me", headers=_auth_headers(user.uid))
+
     assert response.status_code == status.HTTP_200_OK
     assert UserOut.model_validate(response.json()) == UserOut.model_validate(user)
 
@@ -66,12 +66,10 @@ async def test_get_current_user_not_found(
     async_client_no_lifespan: AsyncClient, faker: Faker
 ) -> None:
     fake_uid = faker.uuid4(cast_to=None)
-    access_token = create_access_token(AccessTokenProvidedData(sub=fake_uid))
-    response = await async_client_no_lifespan.get(
-        "/users/me", headers={"Authorization": f"Bearer {access_token}"}
-    )
+    response = await async_client_no_lifespan.get("/users/me", headers=_auth_headers(fake_uid))
+
     assert response.status_code == status.HTTP_404_NOT_FOUND
-    assert response.json()["message"] == f"User with uid {fake_uid} not found in the user database."
+    assert response.json()["detail"] == f"User with uid {fake_uid} not found in the user database."
 
 
 @pytest.mark.asyncio(loop_scope="function")
@@ -79,12 +77,10 @@ async def test_get_current_user_not_active(
     async_client_no_lifespan: AsyncClient, async_user_factory: AsyncFactory[User]
 ) -> None:
     user = await async_user_factory(is_active=False)
-    access_token = create_access_token(AccessTokenProvidedData(sub=user.uid))
-    response = await async_client_no_lifespan.get(
-        "/users/me", headers={"Authorization": f"Bearer {access_token}"}
-    )
+    response = await async_client_no_lifespan.get("/users/me", headers=_auth_headers(user.uid))
+
     assert response.status_code == status.HTTP_404_NOT_FOUND
-    assert response.json()["message"] == f"User with uid {user.uid} is deactivated."
+    assert response.json()["detail"] == f"User with uid {user.uid} is deactivated."
 
 
 @pytest.mark.asyncio(loop_scope="function")
@@ -106,6 +102,7 @@ async def test_get_current_user_missing_credentials(
 ) -> None:
     response = await async_client_no_lifespan.get("/users/me")
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
+    assert response.json()["detail"] == "Not authenticated"
 
 
 @pytest.mark.parametrize("mode", ["prod", "dev", "test"], ids=["prod", "dev", "test"])
@@ -123,6 +120,7 @@ async def test_get_user_access_depends_on_mode(
     if mode == "prod":
         response = await async_client_no_lifespan.get(endpoint)
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        assert response.json()["detail"] == "Unauthorized access"
         return
 
     response = await async_client_no_lifespan.get(endpoint)
@@ -143,7 +141,7 @@ async def test_get_user_not_found(
     response = await async_client_no_lifespan.get(f"/users/{fake_uid}")
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
-    assert response.json()["message"] == (
+    assert response.json()["detail"] == (
         f"User with uid {fake_uid} not found in the user database."
     )
 
@@ -167,7 +165,7 @@ async def test_create_user_username_taken(
 
     assert response.status_code == status.HTTP_409_CONFLICT
     assert (
-        response.json()["message"] == f"User with username {existing_user.username} already exists"
+        response.json()["detail"] == f"User with username {existing_user.username} already exists"
     )
 
 
@@ -189,7 +187,7 @@ async def test_create_user_email_taken(
     )
 
     assert response.status_code == status.HTTP_409_CONFLICT
-    assert response.json()["message"] == f"User with email {existing_user.email} already exists"
+    assert response.json()["detail"] == f"User with email {existing_user.email} already exists"
 
 
 @pytest.mark.asyncio(loop_scope="function")
@@ -270,13 +268,12 @@ async def test_put_user_success(
     original_password = "Original-password-123!"
     updated_password = "Updated-password-456!"
     user = await async_user_factory(password=original_password)
-    access_token = create_access_token(AccessTokenProvidedData(sub=user.uid))
     username = faker.user_name()
     email = faker.email()
 
     response = await async_client_no_lifespan.put(
         f"/users/{user.uid}",
-        headers={"Authorization": f"Bearer {access_token}"},
+        headers=_auth_headers(user.uid),
         json={
             "username": username,
             "email": email,
@@ -300,6 +297,7 @@ async def test_put_user_success(
     )
 
     assert old_password_response.status_code == status.HTTP_401_UNAUTHORIZED
+    assert old_password_response.json()["detail"] == "Invalid username/email or password"
     assert new_password_response.status_code == status.HTTP_200_OK
 
 
@@ -348,11 +346,10 @@ async def test_put_user_wrong_uid(
 ) -> None:
     current_user = await async_user_factory()
     target_user = await async_user_factory()
-    access_token = create_access_token(AccessTokenProvidedData(sub=current_user.uid))
 
     response = await async_client_no_lifespan.put(
         f"/users/{target_user.uid}",
-        headers={"Authorization": f"Bearer {access_token}"},
+        headers=_auth_headers(current_user.uid),
         json={
             "username": faker.user_name(),
             "email": faker.email(),
@@ -392,13 +389,12 @@ async def test_patch_user_success(
     faker: Faker,
 ) -> None:
     user = await async_user_factory()
-    access_token = create_access_token(AccessTokenProvidedData(sub=user.uid))
     username = faker.user_name()
     email = faker.email()
 
     response = await async_client_no_lifespan.patch(
         f"/users/{user.uid}",
-        headers={"Authorization": f"Bearer {access_token}"},
+        headers=_auth_headers(user.uid),
         json={"username": username, "email": email},
     )
 
@@ -419,11 +415,10 @@ async def test_patch_user_password(
     original_password = "Original-password-123!"
     updated_password = "Updated-password-456!"
     user = await async_user_factory(password=original_password)
-    access_token = create_access_token(AccessTokenProvidedData(sub=user.uid))
 
     response = await async_client_no_lifespan.patch(
         f"/users/{user.uid}",
-        headers={"Authorization": f"Bearer {access_token}"},
+        headers=_auth_headers(user.uid),
         json={"password": updated_password},
     )
 
@@ -442,6 +437,7 @@ async def test_patch_user_password(
     )
 
     assert old_password_response.status_code == status.HTTP_401_UNAUTHORIZED
+    assert old_password_response.json()["detail"] == "Invalid username/email or password"
     assert new_password_response.status_code == status.HTTP_200_OK
 
 
@@ -451,11 +447,10 @@ async def test_patch_user_empty_data(
     async_user_factory: AsyncFactory[User],
 ) -> None:
     user = await async_user_factory()
-    access_token = create_access_token(AccessTokenProvidedData(sub=user.uid))
 
     response = await async_client_no_lifespan.patch(
         f"/users/{user.uid}",
-        headers={"Authorization": f"Bearer {access_token}"},
+        headers=_auth_headers(user.uid),
         json={},
     )
 
@@ -470,17 +465,16 @@ async def test_patch_user_username_taken(
 ) -> None:
     user = await async_user_factory()
     existing_user = await async_user_factory()
-    access_token = create_access_token(AccessTokenProvidedData(sub=user.uid))
 
     response = await async_client_no_lifespan.patch(
         f"/users/{user.uid}",
-        headers={"Authorization": f"Bearer {access_token}"},
+        headers=_auth_headers(user.uid),
         json={"username": existing_user.username},
     )
 
     assert response.status_code == status.HTTP_409_CONFLICT
     assert (
-        response.json()["message"] == f"User with username {existing_user.username} already exists"
+        response.json()["detail"] == f"User with username {existing_user.username} already exists"
     )
 
 
@@ -491,16 +485,15 @@ async def test_patch_user_email_taken(
 ) -> None:
     user = await async_user_factory()
     existing_user = await async_user_factory()
-    access_token = create_access_token(AccessTokenProvidedData(sub=user.uid))
 
     response = await async_client_no_lifespan.patch(
         f"/users/{user.uid}",
-        headers={"Authorization": f"Bearer {access_token}"},
+        headers=_auth_headers(user.uid),
         json={"email": existing_user.email},
     )
 
     assert response.status_code == status.HTTP_409_CONFLICT
-    assert response.json()["message"] == f"User with email {existing_user.email} already exists"
+    assert response.json()["detail"] == f"User with email {existing_user.email} already exists"
 
 
 @pytest.mark.asyncio(loop_scope="function")
@@ -511,11 +504,10 @@ async def test_patch_user_nonexistent_uid(
 ) -> None:
     current_user = await async_user_factory()
     fake_uid = faker.uuid4(cast_to=None)
-    access_token = create_access_token(AccessTokenProvidedData(sub=current_user.uid))
 
     response = await async_client_no_lifespan.patch(
         f"/users/{fake_uid}",
-        headers={"Authorization": f"Bearer {access_token}"},
+        headers=_auth_headers(current_user.uid),
         json={"username": faker.user_name()},
     )
 
@@ -533,11 +525,10 @@ async def test_patch_user_unauthorized(
 ) -> None:
     current_user = await async_user_factory()
     target_user = await async_user_factory()
-    access_token = create_access_token(AccessTokenProvidedData(sub=current_user.uid))
 
     response = await async_client_no_lifespan.patch(
         f"/users/{target_user.uid}",
-        headers={"Authorization": f"Bearer {access_token}"},
+        headers=_auth_headers(current_user.uid),
         json={"username": faker.user_name()},
     )
 
@@ -559,6 +550,7 @@ async def test_patch_user_without_access_token(
     )
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
+    assert response.json()["detail"] == "Not authenticated"
 
 
 @pytest.mark.asyncio(loop_scope="function")
@@ -567,11 +559,10 @@ async def test_delete_user_success(
     async_user_factory: AsyncFactory[User],
 ) -> None:
     user = await async_user_factory()
-    access_token = create_access_token(AccessTokenProvidedData(sub=user.uid))
 
     response = await async_client_no_lifespan.delete(
         f"/users/{user.uid}",
-        headers={"Authorization": f"Bearer {access_token}"},
+        headers=_auth_headers(user.uid),
     )
 
     assert response.status_code == status.HTTP_200_OK
@@ -579,6 +570,9 @@ async def test_delete_user_success(
     assert deleted_user == UserOut.model_validate(user)
     get_deleted_user_response = await async_client_no_lifespan.get(f"/users/{user.uid}")
     assert get_deleted_user_response.status_code == status.HTTP_404_NOT_FOUND
+    assert get_deleted_user_response.json()["detail"] == (
+        f"User with uid {user.uid} not found in the user database."
+    )
 
 
 @pytest.mark.asyncio(loop_scope="function")
@@ -589,11 +583,10 @@ async def test_delete_user_nonexistent_uid(
 ) -> None:
     current_user = await async_user_factory()
     fake_uid = faker.uuid4(cast_to=None)
-    access_token = create_access_token(AccessTokenProvidedData(sub=current_user.uid))
 
     response = await async_client_no_lifespan.delete(
         f"/users/{fake_uid}",
-        headers={"Authorization": f"Bearer {access_token}"},
+        headers=_auth_headers(current_user.uid),
     )
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
@@ -609,11 +602,10 @@ async def test_delete_user_unauthorized(
 ) -> None:
     current_user = await async_user_factory()
     target_user = await async_user_factory()
-    access_token = create_access_token(AccessTokenProvidedData(sub=current_user.uid))
 
     response = await async_client_no_lifespan.delete(
         f"/users/{target_user.uid}",
-        headers={"Authorization": f"Bearer {access_token}"},
+        headers=_auth_headers(current_user.uid),
     )
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
@@ -630,3 +622,4 @@ async def test_delete_user_without_access_token(
     response = await async_client_no_lifespan.delete(f"/users/{user.uid}")
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
+    assert response.json()["detail"] == "Not authenticated"
