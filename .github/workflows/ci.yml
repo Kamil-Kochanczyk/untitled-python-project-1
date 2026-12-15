@@ -86,6 +86,7 @@ jobs:
       # env vars for .env.test should defined in the repo
       - name: Set up env file
         run: |
+          touch ./.env
           cat << 'EOF' > ./.env.test
           MODE=${{ vars.TEST_MODE }}
           DB_USER=${{ vars.TEST_DB_USER }}
