@@ -33,3 +33,4 @@ htmlcov/
 # Other
 **/*tmp*
 **/celerybeat-schedule*
+.init.sql.backup

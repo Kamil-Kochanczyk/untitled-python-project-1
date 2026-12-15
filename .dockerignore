@@ -36,3 +36,5 @@ docker-stack*.yml
 secrets/
 *.log
 celerybeat-schedule*
+init.sql
+.init.sql.backup
