@@ -134,7 +134,7 @@ jobs:
           driver: docker-container
 
       - name: Build Python app image needed for tests
-        uses: docker/build-push-action@v7.0.0
+        uses: docker/build-push-action@v7.4.0
         with:
           file: ./Dockerfile
           context: ./
