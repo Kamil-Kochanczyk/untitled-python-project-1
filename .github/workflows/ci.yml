@@ -166,7 +166,7 @@ jobs:
         run: docker compose -f docker-compose-dev.yml -f docker-compose-test-noxfile.yml up --no-build --abort-on-container-exit --exit-code-from app8000 app8000
 
       - name: Upload final coverage report
-        uses: actions/upload-artifact@v7.0.0
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: coverage-html-combined
           path: htmlcov/
