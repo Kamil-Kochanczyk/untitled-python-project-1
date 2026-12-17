@@ -86,7 +86,7 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncGenerator[None]:
             await listening_task
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(lifespan=lifespan, openapi_url=None)
 app.include_router(users_router.router)
 app.include_router(auth_router.router)
 app.include_router(chats_router.router)
