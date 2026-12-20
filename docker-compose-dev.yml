@@ -13,7 +13,7 @@ name: untitled-python-project-1-dev
 # '<<: *' merges the block into the existing block (allowing to add and override keys)
 x-appbase: &appbase
   env_file:
-    - ./.env
+    - ./.env.dev
   secrets:
     - fastapiuser-password
     - jwt-secret
