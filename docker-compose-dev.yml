@@ -31,14 +31,13 @@ x-appbase: &appbase
       # shadow read-only and baked source code from the image with existing source code from the host
       # this allows reflecting changes made to the source code on the host without rebuilding the image
       # it is suppossed to be used only in development and not in production
-    - type: bind
-      source: ./src/
-      target: /app/src/
-      # like above
       # granular bind mounts like these are better than one global bind mount
       # one global bind mount could include venv
       # in such case, anonymous volume overlay to venv would need to be added
       # to prevent overwriting the venv in the container with the venv from the host
+    - type: bind
+      source: ./src/
+      target: /app/src/
     - type: bind
       source: ./tests/
       target: /app/tests/
@@ -82,26 +81,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-
-  pgadmin:
-    container_name: pgadmin
-    networks:
-      untitled-python-project-1:
-        aliases:
-          - pgadmin
-    ports:
-      - 5433:80
-    environment:
-      - PGADMIN_DEFAULT_EMAIL=admin@admin.com
-      - PGADMIN_DEFAULT_PASSWORD_FILE=/run/secrets/pgadmin-password
-    secrets:
-      - pgadmin-password
-    volumes:
-      - pgadmindata-untitled-python-project-1-dev-test:/var/lib/pgadmin
-    image: dpage/pgadmin4:9@sha256:3591b3d02910dcd817dec6fcaa681c278ba6966945283dd0ea0042731c330c83
-    restart: unless-stopped
-    depends_on:
-      - postgres
 
   # in the future, when Redis is used for multiple purposes in the project,
   # consider separating this single Redis instance into multiple, independent instances,
@@ -184,6 +163,26 @@ services:
           - app8002
     ports:
       - 8002:8000
+  
+  pgadmin:
+    container_name: pgadmin
+    networks:
+      untitled-python-project-1:
+        aliases:
+          - pgadmin
+    ports:
+      - 5433:80
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=admin@admin.com
+      - PGADMIN_DEFAULT_PASSWORD_FILE=/run/secrets/pgadmin-password
+    secrets:
+      - pgadmin-password
+    volumes:
+      - pgadmindata-untitled-python-project-1-dev-test:/var/lib/pgadmin
+    image: dpage/pgadmin4:9@sha256:3591b3d02910dcd817dec6fcaa681c278ba6966945283dd0ea0042731c330c83
+    restart: unless-stopped
+    depends_on:
+      - postgres
 
 networks:
   untitled-python-project-1:

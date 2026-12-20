@@ -111,7 +111,7 @@ class RedisClientWrapper:
         return {
             "host": global_settings.redis_host,
             "port": global_settings.redis_port,
-            "db": 0,
+            "db": global_settings.redis_db_number,
             "password": global_settings.redis_pswd.get_secret_value(),
             "decode_responses": True,  # decode immediately from bytes to strings
         }

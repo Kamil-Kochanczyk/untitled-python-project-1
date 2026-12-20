@@ -2,7 +2,7 @@ import asyncio
 import time
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -160,3 +160,8 @@ app.add_middleware(
 @app.get("/")
 async def root() -> dict[str, Any]:
     return {"Bello": "Papaya"}
+
+
+@app.get("/healthcheck")
+async def healthcheck() -> Literal["healthy"]:
+    return "healthy"

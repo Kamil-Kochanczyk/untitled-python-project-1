@@ -2,6 +2,10 @@
 
 FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS base
 
+LABEL org.opencontainers.image.source=https://github.com/Kamil-Kochanczyk/untitled-python-project-1
+LABEL org.opencontainers.image.description="FastAPI app image (upp1)"
+LABEL org.opencontainers.image.licenses=MIT
+
 # copy uv without installing it into the final image
 # uv can be found in GHCR (GitHub Container Registry), in the packages tab
 COPY --from=ghcr.io/astral-sh/uv:0.12.8@sha256:d1cbaeadc234fe19c0d93daabcf5e98738cd93c6d1dd4918ef6aa30735feb23a /uv /uvx /usr/local/bin/
@@ -18,7 +22,7 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /app
 
-COPY pyproject.toml uv.lock README.md LICENSE ./
+COPY pyproject.toml uv.lock ./
 
 FROM base AS devbuilder
 
@@ -71,6 +75,8 @@ RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
 COPY src/ ./src/
 COPY alembic/ ./alembic/
 COPY alembic.ini ./alembic.ini
+COPY README.md ./README.md
+COPY LICENSE ./LICENSE
 
 RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
     uv sync --frozen --no-dev

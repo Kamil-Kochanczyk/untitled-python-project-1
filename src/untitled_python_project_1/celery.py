@@ -12,7 +12,10 @@ from untitled_python_project_1.config import GlobalSettings
 celery_app = Celery(
     "upp1",
     broker=GlobalSettings.get_global_settings().get_redis_url,
-    include=["untitled_python_project_1.tasks.cleanup"],
+    include=[
+        "untitled_python_project_1.tasks.cleanup",
+        "untitled_python_project_1.tasks.healthcheck",
+    ],
     task_serializer="json",
     accept_content=["json"],
     result_serializer="json",
@@ -30,6 +33,10 @@ celery_app = Celery(
         "cleanup-successors_after_grace_period-every-10-seconds": {
             "task": "untitled_python_project_1.tasks.cleanup.clean_successors_after_grace_period",
             "schedule": 10.0,
+        },
+        "healthcheck-dummy_healthcheck_task-every-halfminute": {
+            "task": "untitled_python_project_1.tasks.healthcheck.dummy_healthcheck_task",
+            "schedule": 30.0,
         },
     },
 )
