@@ -124,6 +124,27 @@ services:
         aliases:
           - celerybeat
     command: ["celery", "--app=untitled_python_project_1.celery:celery_app", "beat", "--loglevel=INFO"]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import redis
+          import os
+          from pathlib import Path
+          r = redis.Redis(
+            host=os.environ['REDIS_HOST'],
+            port=os.environ['REDIS_PORT'],
+            db=os.environ['REDIS_DB_NUMBER'],
+            password=Path('/run/secrets/redis-password').read_text(encoding='utf-8'),
+            decode_responses=True,
+          )
+          assert r.exists('CELERYBEAT_HEALTHCHECK_TIMESTAMP') == 1
+      interval: 12s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
 
   celeryworker:
     <<: *appbase
@@ -132,7 +153,13 @@ services:
       untitled-python-project-1:
         aliases:
           - celeryworker
-    command: ["celery", "--app=untitled_python_project_1.celery:celery_app", "worker", "--loglevel=INFO"]
+    command: ["celery", "--app=untitled_python_project_1.celery:celery_app", "worker", "--loglevel=INFO", "--hostname=celeryworker@%h"]
+    healthcheck:
+      test: ["CMD-SHELL", "celery --app=untitled_python_project_1.celery:celery_app inspect ping --destination=celeryworker@$$HOSTNAME --timeout=5 | grep -q pong"]
+      interval: 16s
+      timeout: 10s
+      retries: 3
+      start_period: 45s
 
   app8000:
     <<: *appbase
@@ -143,6 +170,18 @@ services:
           - app8000
     ports:
       - 8000:8000
+    healthcheck:
+      test: 
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; r=urllib.request.urlopen('http://localhost:8000/healthcheck', timeout=3); assert r.status==200 and b'healthy' in r.read()"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   app8001:
     <<: *appbase
@@ -153,6 +192,18 @@ services:
           - app8001
     ports:
       - 8001:8000
+    healthcheck:
+      test: 
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; r=urllib.request.urlopen('http://localhost:8000/healthcheck', timeout=3); assert r.status==200 and b'healthy' in r.read()"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   app8002:
     <<: *appbase
@@ -163,6 +214,18 @@ services:
           - app8002
     ports:
       - 8002:8000
+    healthcheck:
+      test: 
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; r=urllib.request.urlopen('http://localhost:8000/healthcheck', timeout=3); assert r.status==200 and b'healthy' in r.read()"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
   
   pgadmin:
     container_name: pgadmin
