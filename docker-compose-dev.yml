@@ -1,5 +1,7 @@
 name: untitled-python-project-1-dev
 
+# note: app service is defined multiple times explicitly for local development and testing purposes
+
 # warning: explicit container names prevent service scaling (each container name must be unique)
 
 # docker compose is strict when it comes to keys, e.g. 'services' is valid
@@ -64,6 +66,8 @@ services:
           - postgres
     ports:
       - 5432:5432
+    expose:
+      - 5432
     environment:
       - POSTGRES_USER=postgres
       - POSTGRES_DB=postgres
@@ -94,6 +98,8 @@ services:
           - redis
     ports:
       - 6379:6379
+    expose:
+      - 6379
     command:
       - sh
       - -c
@@ -170,6 +176,8 @@ services:
           - app8000
     ports:
       - 8000:8000
+    expose:
+      - 8000
     healthcheck:
       test: 
         [
@@ -192,6 +200,8 @@ services:
           - app8001
     ports:
       - 8001:8000
+    expose:
+      - 8000
     healthcheck:
       test: 
         [
@@ -214,6 +224,8 @@ services:
           - app8002
     ports:
       - 8002:8000
+    expose:
+      - 8000
     healthcheck:
       test: 
         [
@@ -227,6 +239,36 @@ services:
       retries: 5
       start_period: 30s
   
+  nginx:
+    container_name: nginx
+    networks:
+      untitled-python-project-1:
+        aliases:
+          - nginx
+    ports:
+      - 8081:80
+      - 8082:443
+    volumes:
+      - ./frontend:/var/www/frontend/:ro
+      - ./nginx/dev_test/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/dev_test/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./localhost+2.pem:/etc/nginx/certs/localhost+2.pem:ro
+      - ./localhost+2-key.pem:/etc/nginx/certs/localhost+2-key.pem:ro
+    image: nginx-w-curl:1.30.9-trixie
+    build:
+      context: .
+      dockerfile: ./nginx/Dockerfile
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl --insecure --fail --silent --show-error https://127.0.0.1/healthcheck | grep -q '\"status\": \"healthy\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      - app8000
+      - app8001
+      - app8002
+
   pgadmin:
     container_name: pgadmin
     networks:

@@ -1,7 +1,6 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect, status
-from fastapi.responses import HTMLResponse
 from pydantic import UUID4, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -18,7 +17,6 @@ from untitled_python_project_1.chats.schemas import (
     MessageOut,
     MessageUpdateIn,
 )
-from untitled_python_project_1.chats.utils import get_html_frontend
 from untitled_python_project_1.config import GlobalSettings
 from untitled_python_project_1.dependencies import (
     get_async_session,
@@ -219,8 +217,3 @@ async def websocket_users_server(
             await redis_client_wrapper.notify_peers(
                 ServerToServerWebSocketMessage.wrap(UserDisconnectedMessage(payload=uid))
             )
-
-
-@router.get("/ws/frontend")
-async def get_frontend() -> HTMLResponse:
-    return HTMLResponse(get_html_frontend())

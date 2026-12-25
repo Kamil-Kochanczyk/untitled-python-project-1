@@ -165,3 +165,13 @@ async def root() -> dict[str, Any]:
 @app.get("/healthcheck")
 async def healthcheck() -> Literal["healthy"]:
     return "healthy"
+
+
+# @app.get("/time")
+# async def curr_time() -> str:
+#     return dt.datetime.now(tz=dt.UTC).isoformat()
+
+
+# @app.get("/bigdata")
+# async def big_data() -> dict[str, str]:
+#     return {"data": "gzip compression big data\n" * 40_000}
