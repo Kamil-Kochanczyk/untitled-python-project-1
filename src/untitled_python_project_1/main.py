@@ -2,7 +2,7 @@ import asyncio
 import time
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -86,7 +86,7 @@ async def lifespan(fastapi_app: FastAPI) -> AsyncGenerator[None]:
             await listening_task
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(lifespan=lifespan, openapi_url=None)
 app.include_router(users_router.router)
 app.include_router(auth_router.router)
 app.include_router(chats_router.router)
@@ -160,3 +160,18 @@ app.add_middleware(
 @app.get("/")
 async def root() -> dict[str, Any]:
     return {"Bello": "Papaya"}
+
+
+@app.get("/healthcheck")
+async def healthcheck() -> Literal["healthy"]:
+    return "healthy"
+
+
+# @app.get("/time")
+# async def curr_time() -> str:
+#     return dt.datetime.now(tz=dt.UTC).isoformat()
+
+
+# @app.get("/bigdata")
+# async def big_data() -> dict[str, str]:
+#     return {"data": "gzip compression big data\n" * 40_000}

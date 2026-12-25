@@ -86,7 +86,7 @@ jobs:
       # env vars for .env.test should defined in the repo
       - name: Set up env file
         run: |
-          touch ./.env
+          touch ./.env.dev
           cat << 'EOF' > ./.env.test
           MODE=${{ vars.TEST_MODE }}
           DB_USER=${{ vars.TEST_DB_USER }}
@@ -105,14 +105,14 @@ jobs:
           REFRESH_TOKEN_GRACE_SEC=${{ vars.TEST_REFRESH_TOKEN_GRACE_SEC }}
           EOF
 
-      # secrets should be defined in the repo
+      # these values are disposable test credentials, not real secrets
       - name: Set up secrets dir
         env:
-          FASTAPIUSER_PSWD: ${{ secrets.FASTAPIUSER_PSWD }}
-          JWT_SECRET: ${{ secrets.JWT_SECRET }}
-          PGADMIN_PSWD: ${{ secrets.PGADMIN_PSWD }}
-          POSTGRES_PSWD: ${{ secrets.POSTGRES_PSWD }}
-          REDIS_PSWD: ${{ secrets.REDIS_PSWD }}
+          FASTAPIUSER_PSWD: test-only-fastapiuser-password
+          JWT_SECRET: SAWNE2UTyfBJTXUjNtdzhPH2Xa6y8BsO/Fpa3i0UCkWDZrLVWzfghoEHl1uVEm0T
+          PGADMIN_PSWD: test-only-pgadmin-password
+          POSTGRES_PSWD: test-only-postgres-password
+          REDIS_PSWD: test-only-redis-password
         run: |
           mkdir -p ./secrets
           chmod 700 ./secrets
@@ -151,7 +151,7 @@ jobs:
 
       - name: Set FastAPI user password in init SQL
         env:
-          FASTAPIUSER_PSWD: ${{ secrets.FASTAPIUSER_PSWD }}
+          FASTAPIUSER_PSWD: test-only-fastapiuser-password
         run: python scripts/set_fastapiuser_password.py set
 
       # we have "external: true" set in testing compose files so we should create volumes explicitly

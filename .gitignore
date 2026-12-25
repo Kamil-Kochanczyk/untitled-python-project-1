@@ -12,6 +12,7 @@ wheels/
 
 # Environment variables
 **/.env
+**/.env.dev
 **/.env.test
 
 # Secrets
@@ -31,6 +32,7 @@ htmlcov/
 .ruff_cache/
 
 # Other
+**/*.pem
 **/*tmp*
 **/celerybeat-schedule*
 .init.sql.backup

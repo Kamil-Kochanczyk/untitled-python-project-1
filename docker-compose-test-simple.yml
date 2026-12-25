@@ -25,21 +25,29 @@ services:
     build:
       context: .
       target: devbuilder
+    env_file:
+      - ./.env.test
   app8002:
     image: upp1:devbuilder
     build:
       context: .
       target: devbuilder
+    env_file:
+      - ./.env.test
   celerybeat:
     image: upp1:devbuilder
     build:
       context: .
       target: devbuilder
+    env_file:
+      - ./.env.test
   celeryworker:
     image: upp1:devbuilder
     build:
       context: .
       target: devbuilder
+    env_file:
+      - ./.env.test
 
 volumes:
   pgdata-untitled-python-project-1-dev-test:
